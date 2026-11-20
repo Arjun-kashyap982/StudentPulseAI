@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}System Architecture — StudentPulse AI{% endblock %}
+{% block breadcrumb %}System Architecture{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">HOW THE APP WORKS</div>
+    <h1>System architecture</h1>
+    <p>Two views of the current application: its external data flows and the internal Flask, Python, and SQLite components.</p>
+  </div>
+</section>
+
+<section class="card architecture-card">
+  <div class="card-top">
+    <div><span class="eyebrow">LEVEL 0 · CONTEXT DIAGRAM</span><h2>StudentPulse AI and external entities</h2></div>
+    <a class="subtle-link" href="{{ url_for('static', filename='images/architecture-context.svg') }}" download>Download SVG ↗</a>
+  </div>
+  <figure class="architecture-image-scroll">
+    <img class="architecture-export" src="{{ url_for('static', filename='images/architecture-context.svg') }}" alt="Level 0 data-flow diagram showing Student, StudentPulse AI, an optional compatible AI API, and student-opened learning resource links." decoding="async">
+    <figcaption>SQLite and internal services are intentionally hidden inside the single StudentPulse AI process at Level 0. The learning-resource arrow represents links opened by the student, not a provider API call.</figcaption>
+  </figure>
+</section>
+
+<section class="card architecture-card">
+  <div class="card-top">
+    <div><span class="eyebrow">INTERNAL SYSTEM ARCHITECTURE</span><h2>Implemented application components</h2></div>
+    <a class="subtle-link" href="{{ url_for('static', filename='images/architecture-internal.svg') }}" download>Download SVG ↗</a>
+  </div>
+  <figure class="architecture-image-scroll">
+    <img class="architecture-export" src="{{ url_for('static', filename='images/architecture-internal.svg') }}" alt="Internal architecture showing the student browser, Flask routes, implemented profile, skill, task, portfolio and analytics services, SQLite, and optional AI endpoint." loading="lazy" decoding="async">
+    <figcaption>The dashed future-scope panel is not implemented. The current readiness and recommendation engine is deterministic Python logic, not a trained machine-learning model.</figcaption>
+  </figure>
+</section>
+
+<section class="architecture-notes">
+  <article class="card">
+    <span class="eyebrow">CURRENT RELEASE</span>
+    <h2>What is implemented</h2>
+    <p>Flask handles signed-in routes, validation, and account-scoped SQLite operations. Python calculates role-skill readiness and rules-based recommendations. The optional AI Coach calls an OpenAI-compatible Chat Completions endpoint only when a server API key is configured; it can provide chat guidance and validated growth tasks.</p>
+  </article>
+  <article class="card">
+    <span class="eyebrow">INTEGRATION BOUNDARIES</span>
+    <h2>What is not connected</h2>
+    <p>Resource suggestions currently open Google search links; there are no YouTube, GitHub, Coursera, or other learning-platform API integrations. Resume analysis, quizzes, course/LMS records, chat-history storage, predictive ML, and dedicated Gemini-specific API support are not implemented.</p>
+  </article>
+</section>
+<p class="architecture-source-note">For the MCA project report, editable Mermaid source, and implementation notes, see <code>docs/architecture.md</code> and <code>docs/diagrams/</code>.</p>
+{% endblock %}

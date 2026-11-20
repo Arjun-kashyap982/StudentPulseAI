@@ -6,16 +6,20 @@ from urllib.parse import urlparse
 from flask import (
     Blueprint,
     abort,
+    current_app,
     flash,
     g,
+    jsonify,
     redirect,
     render_template,
     request,
     session,
     url_for,
 )
+from werkzeug.exceptions import BadRequest
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .ai import AIServiceError, parse_growth_tasks, request_completion
 from .db import ROLE_DESCRIPTIONS, ROLE_SKILLS, create_growth_plan, get_db, log_activity, seed_demo
 from .services import LEVEL_LABELS, analyze_readiness, dashboard_data, get_profile, recommendations
 
@@ -51,6 +55,17 @@ def clean_text(field, label, maximum=300):
     value = request.form.get(field, "").strip()
     if len(value) > maximum:
         raise ValueError(f"{label} must be {maximum} characters or fewer.")
+    return value
+
+
+def clean_date(field, label):
+    value = clean_text(field, label, 10)
+    if value:
+        try:
+            if date.fromisoformat(value).isoformat() != value:
+                raise ValueError
+        except ValueError:
+            raise ValueError(f"{label} must be a valid date.") from None
     return value
 
 
@@ -115,6 +130,7 @@ def login():
         else:
             session.clear()
             session["user_id"] = user["id"]
+            session.permanent = request.form.get("remember") == "1"
             flash(f"Welcome back, {user['name'].split(' (')[0]}.", "success")
             return redirect(url_for("main.dashboard"))
     return render_template("auth.html", mode="login")
@@ -133,6 +149,12 @@ def dashboard():
     return render_template("dashboard.html", data=dashboard_data(g.user["id"]))
 
 
+@main.route("/architecture")
+@login_required
+def architecture():
+    return render_template("architecture.html")
+
+
 @main.route("/profile", methods=("GET", "POST"))
 @login_required
 def profile():
@@ -146,14 +168,17 @@ def profile():
             languages = clean_text("programming_languages", "Programming languages", 300)
             interests = clean_text("interests", "Interests", 500)
             experience = clean_text("experience", "Experience", 1000)
+            weekly_goal = int(request.form.get("weekly_task_goal", "3"))
             if not name or len(name) > 80:
                 raise ValueError("Name must contain 1 to 80 characters.")
+            if not 1 <= weekly_goal <= 20:
+                raise ValueError("Your weekly task goal must be between 1 and 20.")
             db.execute("UPDATE users SET name=? WHERE id=?", (name, g.user["id"]))
             db.execute(
                 "UPDATE profiles SET college=?, degree=?, year_semester=?, programming_languages=?, "
-                "interests=?, experience=? "
+                "interests=?, experience=?, weekly_task_goal=? "
                 "WHERE user_id=?",
-                (college, degree, year, languages, interests, experience, g.user["id"]),
+                (college, degree, year, languages, interests, experience, weekly_goal, g.user["id"]),
             )
             db.commit()
             log_activity(g.user["id"], "Updated profile details.")
@@ -256,6 +281,126 @@ def gap_analysis():
     )
 
 
+def ai_student_context(user_id):
+    analysis = analyze_readiness(user_id)
+    skill_summary = [
+        {
+            "skill": item["name"],
+            "current_level": item["level_label"],
+            "target_level": item["target_label"],
+            "status": item["status"],
+        }
+        for item in analysis["skills"]
+    ]
+    return analysis, {
+        "career_goal": analysis["role"] or "not selected",
+        "skill_gaps": skill_summary,
+    }
+
+
+@main.route("/ai-coach")
+@login_required
+def ai_coach():
+    return render_template(
+        "ai_coach.html",
+        ai_configured=bool(current_app.config["AI_API_KEY"]),
+        has_career_goal=bool(get_profile(g.user["id"])["career_goal"]),
+    )
+
+
+@main.post("/api/ai/chat")
+@login_required
+def ai_chat():
+    if not request.is_json:
+        return jsonify(error="Send a JSON request."), 415
+    if request.content_length and request.content_length > 64 * 1024:
+        return jsonify(error="The chat request is too large."), 413
+    try:
+        payload = request.get_json()
+    except BadRequest:
+        return jsonify(error="The request body must be valid JSON."), 400
+    messages = payload.get("messages") if isinstance(payload, dict) else None
+    if not isinstance(messages, list) or not 1 <= len(messages) <= 12:
+        return jsonify(error="Send between 1 and 12 recent chat messages."), 400
+
+    validated_messages = []
+    total_characters = 0
+    for message in messages:
+        if not isinstance(message, dict) or message.get("role") not in {"user", "assistant"}:
+            return jsonify(error="Chat messages must have a user or assistant role."), 400
+        content = message.get("content")
+        if not isinstance(content, str) or not content.strip() or len(content) > 2000:
+            return jsonify(error="Each chat message must contain 1 to 2000 characters."), 400
+        total_characters += len(content)
+        validated_messages.append({"role": message["role"], "content": content.strip()})
+    if total_characters > 8000 or validated_messages[-1]["role"] != "user":
+        return jsonify(error="Keep the conversation under 8000 characters and end with your message."), 400
+
+    _, context = ai_student_context(g.user["id"])
+    system_message = {
+        "role": "system",
+        "content": (
+            "You are StudentPulse AI, a supportive career-readiness coach for students. "
+            "Give practical, encouraging, honest advice; do not claim to change account data "
+            "or guarantee jobs or outcomes. Base personalized guidance only on the following "
+            "career goal and skill levels. Ask a brief clarifying question when useful. "
+            f"Student career context: {context}"
+        ),
+    }
+    try:
+        answer = request_completion([system_message, *validated_messages])
+    except AIServiceError as exc:
+        return jsonify(error=str(exc)), exc.status_code
+    return jsonify(answer=answer)
+
+
+@main.post("/api/ai/growth-plan")
+@login_required
+def ai_growth_plan():
+    analysis, context = ai_student_context(g.user["id"])
+    if not analysis["role"]:
+        return jsonify(error="Choose a career goal before generating a growth plan."), 400
+
+    skills = [item["name"] for item in analysis["skills"]]
+    system_message = {
+        "role": "system",
+        "content": (
+            "Create a practical, beginner-friendly career learning plan for a student. "
+            "Return only a JSON object with a 'tasks' array containing 3 to 5 objects. "
+            "Each object must have string fields 'title', 'description', 'skill_name', "
+            "'priority' and integer 'estimated_minutes'. Titles must be at most 120 "
+            "characters, descriptions at most 500 characters, minutes 5 to 1440, priority "
+            "exactly High, Medium, or Low, and skill_name must exactly match one item in "
+            f"the allowed list: {skills}. Address the student's highest-priority skill gaps "
+            f"and sequence tasks from learning to practice. Context: {context}"
+        ),
+    }
+    try:
+        generated = request_completion([system_message])
+        tasks = parse_growth_tasks(generated, skills)
+    except AIServiceError as exc:
+        return jsonify(error=str(exc)), exc.status_code
+
+    db = get_db()
+    for task in tasks:
+        db.execute(
+            "INSERT INTO tasks(user_id, role, title, description, skill_name, priority, estimated_minutes) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                g.user["id"],
+                analysis["role"],
+                task["title"],
+                task["description"],
+                task["skill_name"],
+                task["priority"],
+                task["estimated_minutes"],
+            ),
+        )
+    db.commit()
+    log_activity(g.user["id"], f"Generated an AI growth plan with {len(tasks)} tasks.")
+    return jsonify(tasks=tasks, message="AI-generated tasks were added to your growth plan."), 201
+
+
 @main.route("/growth-plan", methods=("GET", "POST"))
 @login_required
 def growth_plan():
@@ -272,6 +417,10 @@ def growth_plan():
                 minutes = int(request.form.get("estimated_minutes", "60"))
             except ValueError:
                 minutes = 0
+            try:
+                due_date = clean_date("due_date", "Due date")
+            except ValueError:
+                due_date = None
             if (
                 not title
                 or len(title) > 120
@@ -279,13 +428,17 @@ def growth_plan():
                 or len(skill_name) > 80
                 or priority not in {"High", "Medium", "Low"}
                 or not 5 <= minutes <= 1440
+                or due_date is None
             ):
-                flash("Enter a valid task, priority, and estimate (5–1440 minutes).", "error")
+                flash("Enter a valid task, priority, estimate (5–1440 minutes), and due date.", "error")
             else:
                 db.execute(
-                    "INSERT INTO tasks(user_id, role, title, description, skill_name, priority, estimated_minutes) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (g.user["id"], profile_data["career_goal"], title, description, skill_name, priority, minutes),
+                    "INSERT INTO tasks(user_id, role, title, description, skill_name, priority, estimated_minutes, due_date) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        g.user["id"], profile_data["career_goal"], title, description,
+                        skill_name, priority, minutes, due_date,
+                    ),
                 )
                 db.commit()
                 log_activity(g.user["id"], f"Added growth task: {title}.")
@@ -317,6 +470,10 @@ def growth_plan():
                 minutes = int(request.form.get("estimated_minutes", "60"))
             except ValueError:
                 minutes = 0
+            try:
+                due_date = clean_date("due_date", "Due date")
+            except ValueError:
+                due_date = None
             if (
                 not title
                 or len(title) > 120
@@ -324,13 +481,14 @@ def growth_plan():
                 or len(skill_name) > 80
                 or priority not in {"High", "Medium", "Low"}
                 or not 5 <= minutes <= 1440
+                or due_date is None
             ):
-                flash("Enter a valid task, priority, and estimate (5–1440 minutes).", "error")
+                flash("Enter a valid task, priority, estimate (5–1440 minutes), and due date.", "error")
             else:
                 db.execute(
-                    "UPDATE tasks SET title=?, description=?, skill_name=?, priority=?, estimated_minutes=? "
+                    "UPDATE tasks SET title=?, description=?, skill_name=?, priority=?, estimated_minutes=?, due_date=? "
                     "WHERE id=? AND user_id=?",
-                    (title, description, skill_name, priority, minutes, task_id, g.user["id"]),
+                    (title, description, skill_name, priority, minutes, due_date, task_id, g.user["id"]),
                 )
                 db.commit()
                 log_activity(g.user["id"], f"Updated growth task: {title}.")

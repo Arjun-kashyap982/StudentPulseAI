@@ -6,6 +6,7 @@
     {% if mode == 'register' %}<label>Full name<input name="name" autocomplete="name" maxlength="80" placeholder="e.g. Maya Patel" required></label>{% endif %}
     <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@college.edu" required></label>
     <label>Password<input name="password" type="password" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" minlength="{{ 8 if mode == 'register' else 1 }}" placeholder="{{ 'At least 8 characters' if mode == 'register' else 'Your password' }}" required></label>
+    {% if mode == 'login' %}<label class="remember-option"><input type="checkbox" name="remember" value="1" checked> Keep me signed in on this device</label>{% endif %}
     <button class="button button-primary button-full" type="submit">{{ 'Create account' if mode == 'register' else 'Log in' }} <span>→</span></button>
   </form>
   <div class="auth-switch">{{ 'Already have an account?' if mode == 'register' else 'New to StudentPulse?' }} <a href="{{ url_for('main.login' if mode == 'register' else 'main.register') }}">{{ 'Log in' if mode == 'register' else 'Create an account' }}</a></div>

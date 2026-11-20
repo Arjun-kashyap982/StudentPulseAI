@@ -1,0 +1,25 @@
+flowchart LR
+    student["Student"]
+
+    subgraph boundary["StudentPulse AI system boundary"]
+        pulse(("StudentPulse AI<br/>Process 0<br/>Career readiness & growth companion"))
+    end
+
+    ai["Optional AI service<br/>OpenAI-compatible Chat Completions<br/>Gemini-specific adapter: not implemented"]
+    resources["External learning websites<br/>Student-opened search/resource links<br/>No provider API integration"]
+    future["Future integrations, not connected:<br/>YouTube API · GitHub API · Coursera · freeCodeCamp · Microsoft Learn · AWS Skill Builder"]
+
+    student -->|"Registration, login, profile, skills,<br/>career goal, evidence, progress, AI requests"| pulse
+    pulse -->|"Readiness, skill gaps, recommendations,<br/>growth tasks, analytics, AI responses"| student
+    pulse -->|"Optional prompt + limited career/skill context<br/>and current chat messages"| ai
+    ai -->|"Generated career guidance<br/>or proposed growth tasks"| pulse
+    student <-->|"Student opens a suggested search/resource link;<br/>web content returns to the student's browser"| resources
+
+    classDef actor fill:#14283a,stroke:#76adf4,color:#edf4f8,stroke-width:2px
+    classDef system fill:#123b40,stroke:#34d6c3,color:#edf4f8,stroke-width:3px
+    classDef optional fill:#211f3e,stroke:#9a86ff,color:#edf4f8,stroke-width:2px
+    classDef future fill:#101a25,stroke:#687f93,color:#91a4b7,stroke-dasharray:6 5
+    class student,resources actor
+    class pulse system
+    class ai optional
+    class future future

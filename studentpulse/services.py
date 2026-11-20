@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from .db import get_db
 
 
@@ -135,6 +137,47 @@ def dashboard_data(user_id):
     project_count = db.execute(
         "SELECT COUNT(*) AS count FROM projects WHERE user_id=?", (user_id,)
     ).fetchone()["count"]
+    certificate_count = db.execute(
+        "SELECT COUNT(*) AS count FROM certifications WHERE user_id=?", (user_id,)
+    ).fetchone()["count"]
+    today = date.today()
+    week_start = today - timedelta(days=6)
+    weekly_rows = db.execute(
+        "SELECT completed_at, COUNT(*) AS count FROM tasks "
+        "WHERE user_id=? AND completed=1 AND completed_at BETWEEN ? AND ? "
+        "GROUP BY completed_at",
+        (user_id, week_start.isoformat(), today.isoformat()),
+    ).fetchall()
+    weekly_counts = {row["completed_at"]: row["count"] for row in weekly_rows}
+    weekly_activity = [
+        {
+            "date": (week_start + timedelta(days=offset)).isoformat(),
+            "label": (week_start + timedelta(days=offset)).strftime("%a"),
+            "completed": weekly_counts.get(
+                (week_start + timedelta(days=offset)).isoformat(), 0
+            ),
+        }
+        for offset in range(7)
+    ]
+    upcoming_tasks = db.execute(
+        "SELECT id, title, due_date, skill_name FROM tasks "
+        "WHERE user_id=? AND completed=0 AND due_date>=? "
+        "ORDER BY due_date, id LIMIT 5",
+        (user_id, today.isoformat()),
+    ).fetchall()
+    overdue_tasks = db.execute(
+        "SELECT id, title, due_date, skill_name FROM tasks "
+        "WHERE user_id=? AND completed=0 AND due_date<>'' AND due_date<? "
+        "ORDER BY due_date, id LIMIT 5",
+        (user_id, today.isoformat()),
+    ).fetchall()
+    achievements = [
+        {"title": "First skill", "description": "Recorded a skill", "unlocked": skill_count >= 1},
+        {"title": "Skill builder", "description": "Recorded 5 or more skills", "unlocked": skill_count >= 5},
+        {"title": "First milestone", "description": "Completed a growth task", "unlocked": completed >= 1},
+        {"title": "Project creator", "description": "Added portfolio evidence", "unlocked": project_count >= 1},
+        {"title": "Certified learner", "description": "Added a certification", "unlocked": certificate_count >= 1},
+    ]
     return {
         "profile": profile,
         "analysis": analysis,
@@ -146,4 +189,15 @@ def dashboard_data(user_id):
         "recent": recent,
         "skill_count": skill_count,
         "project_count": project_count,
+        "certificate_count": certificate_count,
+        "weekly_activity": weekly_activity,
+        "weekly_completed": sum(day["completed"] for day in weekly_activity),
+        "weekly_goal": profile["weekly_task_goal"],
+        "weekly_progress": min(
+            round(sum(day["completed"] for day in weekly_activity) / profile["weekly_task_goal"] * 100),
+            100,
+        ),
+        "upcoming_tasks": upcoming_tasks,
+        "overdue_tasks": overdue_tasks,
+        "achievements": achievements,
     }

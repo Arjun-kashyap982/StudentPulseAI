@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}AI Career Coach — StudentPulse AI{% endblock %}
+{% block breadcrumb %}AI Career Coach{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div class="eyebrow">PERSONALIZED GUIDANCE</div>
+  <h1>AI career coach</h1>
+  <p>Ask about your next career-readiness step, or generate a practical learning plan from your current skill gaps.</p>
+</section>
+{% if not ai_configured %}
+<div class="ai-notice" role="status">AI is not configured yet. Add <code>AI_API_KEY</code> to your local environment to enable the coach. Your key stays on the server.</div>
+{% endif %}
+{% if not has_career_goal %}
+<div class="ai-notice" role="status">Choose a career goal first for personalized guidance. <a href="{{ url_for('main.career') }}">Choose a goal →</a></div>
+{% endif %}
+<div class="ai-privacy-note">When you use AI, StudentPulse sends your career goal, skill names and levels, and the messages in this chat to your configured AI provider. Your name, email, college, experience notes, and skill evidence are not sent. Chat messages are not saved to your account; generated plan tasks are.</div>
+<div class="ai-layout">
+  <section class="card ai-chat-card">
+    <div class="card-top">
+      <div><span class="eyebrow">ASK A QUESTION</span><h2>Career coach chat</h2></div>
+      <span class="source-tag">AI-assisted</span>
+    </div>
+    <div class="ai-chat-log" id="aiChatLog" aria-live="polite" aria-label="Conversation">
+      <p class="ai-empty" id="aiChatEmpty">Try asking: “What should I practice next for my career goal?”</p>
+    </div>
+    <form class="ai-chat-form" id="aiChatForm">
+      <input type="hidden" id="aiCsrfToken" value="{{ csrf_token() }}">
+      <label for="aiChatInput">Your question</label>
+      <div class="ai-chat-input-row">
+        <textarea id="aiChatInput" maxlength="2000" rows="2" placeholder="Ask about skills, projects, or career preparation..." required {% if not ai_configured %}disabled{% endif %}></textarea>
+        <button class="button button-primary" type="submit" {% if not ai_configured %}disabled{% endif %}>Send <span>→</span></button>
+      </div>
+      <p class="ai-status" id="aiChatStatus" role="status"></p>
+    </form>
+  </section>
+  <aside class="card ai-plan-card">
+    <span class="eyebrow">TURN GAPS INTO ACTION</span>
+    <h2>Generate a growth plan</h2>
+    <p>The AI will create 3–5 sequenced tasks using your selected career goal and role-skill levels. Tasks are saved to your existing growth plan.</p>
+    <button class="button button-secondary" id="generateAiPlan" type="button" {% if not ai_configured or not has_career_goal %}disabled{% endif %}>Generate my plan <span>✦</span></button>
+    <p class="ai-status" id="aiPlanStatus" role="status"></p>
+    <div id="aiPlanResult" class="ai-plan-result" hidden></div>
+    <a class="subtle-link ai-plan-link" href="{{ url_for('main.growth_plan') }}">View saved growth plan →</a>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ai_coach.js') }}" defer></script>
+{% endblock %}

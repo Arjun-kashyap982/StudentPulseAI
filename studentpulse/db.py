@@ -93,7 +93,8 @@ def init_db():
             career_goal TEXT NOT NULL DEFAULT '',
             programming_languages TEXT NOT NULL DEFAULT '',
             interests TEXT NOT NULL DEFAULT '',
-            experience TEXT NOT NULL DEFAULT ''
+            experience TEXT NOT NULL DEFAULT '',
+            weekly_task_goal INTEGER NOT NULL DEFAULT 3 CHECK(weekly_task_goal BETWEEN 1 AND 20)
         );
         CREATE TABLE IF NOT EXISTS role_skills (
             role TEXT NOT NULL,
@@ -138,6 +139,7 @@ def init_db():
             priority TEXT NOT NULL DEFAULT 'Medium',
             estimated_minutes INTEGER NOT NULL DEFAULT 60,
             completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0, 1)),
+            due_date TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             completed_at TEXT
         );
@@ -156,6 +158,14 @@ def init_db():
         db.execute(
             "ALTER TABLE profiles ADD COLUMN programming_languages TEXT NOT NULL DEFAULT ''"
         )
+    if "weekly_task_goal" not in profile_columns:
+        db.execute(
+            "ALTER TABLE profiles ADD COLUMN weekly_task_goal INTEGER NOT NULL DEFAULT 3 "
+            "CHECK(weekly_task_goal BETWEEN 1 AND 20)"
+        )
+    task_columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)").fetchall()}
+    if "due_date" not in task_columns:
+        db.execute("ALTER TABLE tasks ADD COLUMN due_date TEXT NOT NULL DEFAULT ''")
     for role, skills in ROLE_SKILLS.items():
         db.executemany(
             "INSERT OR IGNORE INTO role_skills(role, skill_name, target_level, explanation) "

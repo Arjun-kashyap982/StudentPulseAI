@@ -1,0 +1,43 @@
+flowchart TB
+    student["Student / browser user"]
+    frontend["Frontend<br/>Jinja HTML · CSS · JavaScript<br/>Chart.js charts"]
+
+    subgraph boundary["StudentPulse AI application boundary"]
+        routes["Flask backend / routes<br/>Server-rendered pages + JSON AI routes<br/>Validation · CSRF · signed sessions · ownership checks"]
+
+        subgraph services["Implemented application services"]
+            auth["Authentication & profile<br/>Password hashes · profile CRUD"]
+            career["Career & skill-gap analysis<br/>Role targets · deterministic readiness<br/>Rules-based recommendations"]
+            growth["Growth-plan & task service<br/>Editable tasks · priorities · deadlines"]
+            portfolio["Projects & certifications<br/>User-scoped evidence CRUD"]
+            analytics["Dashboard & analytics<br/>Saved-data metrics · chart data"]
+            coach["Optional AI Career Coach<br/>Chat guidance · validated AI growth tasks"]
+        end
+
+        db[("SQLite<br/>users · profiles · role_skills<br/>skills · projects · certifications<br/>tasks · activities")]
+    end
+
+    ai["Optional AI endpoint<br/>OpenAI-compatible Chat Completions<br/>No Gemini-specific adapter"]
+    resourceSites["External learning websites<br/>Student-opened search links<br/>No YouTube / GitHub / course APIs"]
+    future["Not implemented in this release<br/>Predictive ML · resume analysis · quizzes<br/>LMS/course catalog · direct provider APIs"]
+
+    student <-->|"Browser interaction"| frontend
+    frontend <-->|"HTTP forms, page responses<br/>and JSON AI requests"| routes
+    routes --> services
+    services <-->|"Account-scoped reads and writes"| db
+    career -->|"Google skill-search URLs shown in UI"| frontend
+    frontend <-->|"Student follows links in browser;<br/>no application API request"| resourceSites
+    coach <-->|"Optional prompt + selected career/skill context<br/>and chat messages / generated response"| ai
+
+    classDef user fill:#14283a,stroke:#76adf4,color:#edf4f8,stroke-width:2px
+    classDef app fill:#102736,stroke:#34d6c3,color:#edf4f8,stroke-width:2px
+    classDef module fill:#122335,stroke:#385466,color:#edf4f8
+    classDef data fill:#17372f,stroke:#b2ed68,color:#edf4f8,stroke-width:2px
+    classDef external fill:#211f3e,stroke:#9a86ff,color:#edf4f8,stroke-width:2px
+    classDef future fill:#101a25,stroke:#687f93,color:#91a4b7,stroke-dasharray:6 5
+    class student,frontend user
+    class routes app
+    class auth,career,growth,portfolio,analytics,coach module
+    class db data
+    class ai,resourceSites external
+    class future future
