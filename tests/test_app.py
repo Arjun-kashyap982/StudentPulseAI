@@ -38,6 +38,21 @@ class StudentPulseTestCase(unittest.TestCase):
             follow_redirects=True,
         )
 
+    def test_demo_credentials_are_hidden_when_demo_seeding_is_disabled(self):
+        restricted_app = create_app(
+            {
+                "TESTING": True,
+                "SECRET_KEY": "test-secret",
+                "DATABASE": os.path.join(self.temp_dir.name, "restricted.sqlite3"),
+                "SEED_DEMO_DATA": False,
+                "WTF_CSRF_ENABLED": False,
+            }
+        )
+        response = restricted_app.test_client().get("/login")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b"demo@studentpulse.ai", response.data)
+        self.assertNotIn(b"Demo1234!", response.data)
+
     def test_registration_login_and_logout(self):
         response = self.client.post(
             "/register",

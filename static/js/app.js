@@ -1,4 +1,49 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const themeButtons = [...document.querySelectorAll("[data-theme-toggle]")];
+  const applyTheme = (theme) => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      "content",
+      theme === "dark" ? "#090f1c" : "#0f172a"
+    );
+    themeButtons.forEach((button) => {
+      const icon = button.querySelector("[data-theme-icon]");
+      const nextTheme = theme === "dark" ? "light" : "dark";
+      button.setAttribute("aria-label", `Switch to ${nextTheme} theme`);
+      button.title = `Switch to ${nextTheme} theme`;
+      if (icon) icon.textContent = theme === "dark" ? "☀" : "☾";
+    });
+  };
+
+  applyTheme(document.documentElement.dataset.theme || "light");
+  themeButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem("studentpulse-theme", nextTheme);
+      applyTheme(nextTheme);
+    });
+
+    // Animated numeric counters, reduced automatically for motion-sensitive users.
+    document.querySelectorAll("[data-counter]").forEach((counter) => {
+      const target = Number(counter.dataset.counter);
+      if (!Number.isFinite(target) || target < 0) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        counter.innerHTML = `${target}<small>%</small>`;
+        return;
+      }
+      const duration = 700;
+      const startedAt = performance.now();
+      const tick = (now) => {
+        const progress = Math.min((now - startedAt) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const suffix = counter.dataset.counterSuffix || "%";
+        counter.innerHTML = `${Math.round(target * eased)}<small>${suffix}</small>`;
+        if (progress < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  });
+
   const appShell = document.getElementById("appShell");
   const sidebar = document.getElementById("sidebar");
   const menuToggle = document.getElementById("menuToggle");

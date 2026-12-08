@@ -54,7 +54,7 @@
           stroke-dashoffset="{{ (314.16 * (1 - (data.analysis.readiness / 100)))|round(2) }}"/>
       </svg>
       <div class="overview-gauge-center">
-        <strong class="tabular">{{ data.analysis.readiness }}<small>%</small></strong>
+        <strong class="tabular" data-counter="{{ data.analysis.readiness }}">0<small>%</small></strong>
         <span>Readiness</span>
       </div>
     </div>

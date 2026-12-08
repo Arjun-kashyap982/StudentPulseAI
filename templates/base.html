@@ -6,6 +6,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f172a">
   <title>{% block title %}StudentPulse AI{% endblock %}</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("studentpulse-theme");
+        const theme = saved === "dark" || saved === "light"
+          ? saved
+          : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+      } catch (_) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -151,6 +164,9 @@
         </div>
 
         <div class="topbar-actions">
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme" title="Switch theme">
+            <span data-theme-icon aria-hidden="true">☾</span>
+          </button>
           <button class="search-trigger" id="globalSearchOpen" type="button" aria-haspopup="dialog">
             {{ icon('search', 15) }}
             <span>Search workspace…</span>

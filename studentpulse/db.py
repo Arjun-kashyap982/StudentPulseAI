@@ -369,9 +369,14 @@ def seed_demo(reset=False):
             db.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
         db.execute("DELETE FROM faculty_feedback WHERE student_id = ?", (user_id,))
         db.execute(
+            "UPDATE users SET name=?, password_hash=? WHERE id=?",
+            ("Aarav Sharma (Demo)", generate_password_hash("Demo1234!"), user_id),
+        )
+        db.execute(
             "UPDATE profiles SET college='', degree='', year_semester='', career_goal='', "
             "interests='', experience='', professional_summary='', github_url='', linkedin_url='', "
-            "public_portfolio=0, portfolio_headline='', target_graduation='' WHERE user_id = ?",
+            "programming_languages='', weekly_task_goal=3, public_portfolio=0, "
+            "portfolio_headline='', target_graduation='' WHERE user_id = ?",
             (user_id,),
         )
     else:

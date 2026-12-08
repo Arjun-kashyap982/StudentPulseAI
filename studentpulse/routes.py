@@ -1600,6 +1600,9 @@ def settings():
                 flash("Password changed.", "success")
                 return redirect(url_for("main.settings"))
         elif action == "reset_demo":
+            if not current_app.config["SEED_DEMO_DATA"]:
+                flash("Demo reset is disabled in this environment.", "error")
+                return redirect(url_for("main.settings"))
             if user["email"].lower() != "demo@studentpulse.ai":
                 flash("Demo reset is only available from the demo account.", "error")
             else:
