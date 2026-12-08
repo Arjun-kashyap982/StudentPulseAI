@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}API Explorer — StudentPulse AI{% endblock %}
+{% block breadcrumb %}API Explorer{% endblock %}
+{% block content %}
+<section class="page-heading api-heading" data-reveal>
+  <div>
+    <div class="eyebrow">DEVELOPER TOOLS</div>
+    <h1>StudentPulse API Explorer</h1>
+    <p>Inspect and test account-scoped REST v1 endpoints with live status codes, response timings, request examples, and copyable JSON payloads.</p>
+  </div>
+  <a class="button button-secondary" href="{{ url_for('main.api_openapi') }}" target="_blank" rel="noopener">OpenAPI 3.1 spec <span aria-hidden="true">&nearr;</span></a>
+</section>
+
+<section class="api-hero card" data-reveal>
+  <div class="api-hero-copy">
+    <span class="api-version">REST API <b>v1</b></span>
+    <h2>Session-scoped developer interface</h2>
+    <p>Read-only endpoints verify your signed-in session cookie and return only records belonging to your account. Execute any endpoint below to inspect live payload structure and latency.</p>
+    <div class="api-hero-meta"><span>Session protected (401 if unauthenticated)</span><span>·</span><span>JSON responses</span><span>·</span><span>OpenAPI 3.1 documented</span></div>
+  </div>
+  <div class="api-flow-art" aria-label="The browser requests data from the StudentPulse API, which reads from account-scoped services and SQLite">
+    <div class="api-flow-node browser-node"><span>01</span><strong>Workspace</strong><small>Signed-in session</small></div>
+    <div class="api-flow-node api-node"><span>02</span><strong>REST API</strong><small>Account scoped</small></div>
+    <div class="api-flow-node data-node"><span>03</span><strong>Student data</strong><small>SQLite records</small></div>
+  </div>
+</section>
+
+<section class="api-safety-grid" data-reveal>
+  <article class="api-safety-card"><span class="safety-index">01</span><div><strong>Your session stays in control</strong><p>Every data endpoint checks the current signed-in account. Requests without a session receive a JSON 401 response.</p></div></article>
+  <article class="api-safety-card"><span class="safety-index">02</span><div><strong>Read-only by design</strong><p>The v1 endpoints do not create or change account data. AI and mutation routes remain separate and require CSRF protection.</p></div></article>
+  <article class="api-safety-card"><span class="safety-index">03</span><div><strong>Explainable evidence</strong><p>The proof map reports matches across your recorded skills, projects, and certifications.</p></div></article>
+</section>
+
+<section class="section-block api-endpoints">
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">LIVE IN THIS WORKSPACE</span>
+      <h2>Interactive REST v1 endpoints</h2>
+    </div>
+    <span class="muted" style="font-size:13px;">Same-origin · authenticated session</span>
+  </div>
+
+  {% set endpoints = [
+    ('GET', '/api/v1/readiness', url_for('main.api_readiness'), 'Readiness snapshot', 'Role alignment, skill levels, transparent proof signals, and recommended next actions.'),
+    ('GET', '/api/v1/portfolio', url_for('main.api_portfolio'), 'Portfolio evidence', 'Your saved project and certification records, scoped to the signed-in account.'),
+    ('GET', '/api/v1/roadmap', url_for('main.api_roadmap'), 'Growth roadmap', 'Task status, estimates, weekly learning activity, streak, and completion percentage.'),
+    ('GET', '/api/v1/analytics', url_for('main.api_analytics'), 'Analytics snapshot', 'Chart-ready aggregates for skills, assessments, weekly activity, calibration, and heatmap.'),
+    ('GET', '/api/v1/digital-twin', url_for('main.api_digital_twin'), 'Digital Twin state', 'Multi-dimensional Student Digital Twin, retention schedule, calibration, and interventions.')
+  ] %}
+
+  <div class="api-endpoint-grid">
+    {% for method, path, url, title, desc in endpoints %}
+    <article class="card api-endpoint-card" data-reveal>
+      <div class="endpoint-head">
+        <span class="method-pill">{{ method }}</span>
+        <code>{{ path }}</code>
+        <span class="api-status-badge" data-api-status hidden></span>
+        <span class="api-latency-badge" data-api-latency hidden></span>
+      </div>
+      <h3>{{ title }}</h3>
+      <p class="muted" style="font-size:13.5px;margin-top:4px;">{{ desc }}</p>
+
+      <div class="api-code-header">
+        <span class="eyebrow">REQUEST EXAMPLE</span>
+        <button class="ai-msg-btn" type="button" data-copy-target="req-{{ loop.index }}">Copy</button>
+      </div>
+      <pre class="api-response api-req-snippet" id="req-{{ loop.index }}"><code>curl -b cookies.txt {{ request.host_url.rstrip('/') }}{{ path }}
+# or in browser:
+fetch("{{ path }}", { credentials: "same-origin" })</code></pre>
+
+      <div class="endpoint-foot">
+        <button class="button button-small button-primary" type="button" data-api-try data-api-url="{{ url }}">Execute &rarr;</button>
+        <button class="ai-msg-btn" type="button" data-copy-response hidden>Copy JSON</button>
+      </div>
+      <pre class="api-response" data-api-output aria-live="polite"><code>Click "Execute" to inspect the live JSON response.</code></pre>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="api-ai-card card" data-reveal>
+  <div>
+    <span class="eyebrow" style="color:var(--violet);">PROTECTED AI ENDPOINTS (POST + X-CSRFToken)</span>
+    <h2>AI Coach &amp; Roadmap integration</h2>
+    <p class="muted" style="font-size:13.5px;margin-top:4px;"><code>POST /api/ai/chat</code>, <code>POST /api/ai/growth-plan</code>, and <code>POST /api/ai/analytics-insights</code> run server-side with your configured <code>AI_API_KEY</code> and return <code>503</code> when unconfigured.</p>
+  </div>
+  <a class="button button-ai" href="{{ url_for('main.ai_coach') }}">Open AI Coach &rarr;</a>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/api_explorer.js') }}" defer></script>{% endblock %}

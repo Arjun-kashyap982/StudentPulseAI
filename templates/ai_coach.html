@@ -1,46 +1,160 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}AI Career Coach — StudentPulse AI{% endblock %}
 {% block breadcrumb %}AI Career Coach{% endblock %}
 {% block content %}
+{% set gap_skills = analysis.skills|rejectattr('status', 'equalto', 'Strong')|list %}
+{% set top_gap = gap_skills[0].name if gap_skills else (analysis.skills[0].name if analysis.skills else 'Python') %}
+
 <section class="page-heading">
-  <div class="eyebrow">PERSONALIZED GUIDANCE</div>
-  <h1>AI career coach</h1>
-  <p>Ask about your next career-readiness step, or generate a practical learning plan from your current skill gaps.</p>
+  <div>
+    <span class="eyebrow" style="color:var(--violet);">CONTEXT-AWARE AI MENTOR</span>
+    <h1>AI Career Coach</h1>
+    <p>Ask tailored questions grounded in your live readiness, skill gaps, and assessments, or generate sequenced AI learning roadmaps.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-secondary" href="{{ url_for('main.ai_coach', session='session-' ~ range(1000, 9999)|random) }}">{{ icon('plus', 15) }} New thread</a>
+  </div>
 </section>
+
 {% if not ai_configured %}
 <div class="ai-notice" role="status">AI is not configured yet. Add <code>AI_API_KEY</code> to your local environment to enable the coach. Your key stays on the server.</div>
 {% endif %}
 {% if not has_career_goal %}
-<div class="ai-notice" role="status">Choose a career goal first for personalized guidance. <a href="{{ url_for('main.career') }}">Choose a goal →</a></div>
+<div class="ai-notice" role="status">Choose a career goal first for personalized guidance. <a class="text-link" href="{{ url_for('main.career') }}">Choose a goal &rarr;</a></div>
 {% endif %}
-<div class="ai-privacy-note">When you use AI, StudentPulse sends your career goal, skill names and levels, and the messages in this chat to your configured AI provider. Your name, email, college, experience notes, and skill evidence are not sent. Chat messages are not saved to your account; generated plan tasks are.</div>
-<div class="ai-layout">
-  <section class="card ai-chat-card">
+
+<div class="ai-privacy-note">
+  <strong>Context &amp; Privacy:</strong> Grounded in your target goal (<strong>{{ analysis.role or 'none' }}</strong>), readiness (<strong>{{ analysis.readiness }}%</strong>), role-skill levels, calibration status, and retention schedule. Name, email, college, and private notes are excluded.
+</div>
+
+<div class="ai-coach-shell">
+  <!-- Left: Conversation History -->
+  <aside class="ai-history-sidebar">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="eyebrow">RECENT CONVERSATIONS</span>
+      <form method="post" action="{{ url_for('main.clear_ai_chat') }}" data-confirm="Clear messages in this conversation thread?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="session_id" value="{{ active_session }}">
+        <button class="text-danger" type="submit" style="font-size:12px;">Clear thread</button>
+      </form>
+    </div>
+    <div class="ai-session-list">
+      <a class="ai-session-item {% if active_session == 'default' %}is-active{% endif %}" href="{{ url_for('main.ai_coach', session='default') }}">
+        <strong>Main Career Thread</strong>
+        <small class="muted" style="display:block;font-size:11.5px;">Primary coaching session</small>
+      </a>
+      {% for s in sessions if s.session_id != 'default' %}
+      <a class="ai-session-item {% if active_session == s.session_id %}is-active{% endif %}" href="{{ url_for('main.ai_coach', session=s.session_id) }}">
+        <strong style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ s.preview or s.session_id }}</strong>
+        <small class="muted">{{ s.count }} messages</small>
+      </a>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <!-- Center: Rich Conversation Workspace -->
+  <section class="card ai-chat-panel">
     <div class="card-top">
-      <div><span class="eyebrow">ASK A QUESTION</span><h2>Career coach chat</h2></div>
-      <span class="source-tag">AI-assisted</span>
+      <div>
+        <span class="eyebrow" style="color:var(--violet);">{{ icon('sparkles', 12) }} MENTOR SESSION · {{ active_session }}</span>
+        <h2>Career guidance chat</h2>
+      </div>
+      <span class="source-tag">{{ analysis.readiness }}% readiness context</span>
     </div>
+
+    <div class="prompt-chips" aria-label="Quick prompts">
+      <button class="prompt-chip" type="button" data-coach-prompt="Explain my biggest skill gaps for {{ analysis.role or 'my career goal' }} and how to close {{ top_gap }} in 2 weeks.">Close {{ top_gap }} gap</button>
+      <button class="prompt-chip" type="button" data-coach-prompt="Give me 3 tailored mock interview questions for {{ analysis.role or 'a software role' }} based on my current skill levels.">Tailored mock questions</button>
+      <button class="prompt-chip" type="button" data-coach-prompt="Analyze my {{ analysis.readiness }}% readiness and suggest one portfolio project that strengthens {{ top_gap }}.">Portfolio project idea</button>
+      <button class="prompt-chip" type="button" data-coach-prompt="Review my retention and calibration signals and tell me what to practice first this week.">Weekly study priority</button>
+    </div>
+
     <div class="ai-chat-log" id="aiChatLog" aria-live="polite" aria-label="Conversation">
-      <p class="ai-empty" id="aiChatEmpty">Try asking: “What should I practice next for my career goal?”</p>
+      {% if history %}
+        {% for msg in history %}
+          <div class="ai-message {{ msg.role }}" data-raw-content="{{ msg.content }}">
+            <div class="ai-msg-header">
+              <strong>{{ 'You' if msg.role == 'user' else 'AI Career Coach' }}</strong>
+              {% if msg.role == 'assistant' %}
+              <div class="ai-msg-actions">
+                <button type="button" class="ai-msg-btn" data-copy-msg title="Copy response">Copy</button>
+                {% if loop.last %}
+                  <button type="button" class="ai-msg-btn" data-regenerate-msg title="Regenerate response">Regenerate</button>
+                {% endif %}
+              </div>
+              {% endif %}
+            </div>
+            <div class="ai-msg-body">{{ msg.content }}</div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="ai-welcome-screen" id="aiChatEmpty">
+          <div class="ai-welcome-icon">{{ icon('sparkles', 22) }}</div>
+          <h3>Ready to accelerate your {{ analysis.role or 'career' }} path</h3>
+          <p>I have your current <strong>{{ analysis.readiness }}%</strong> readiness score and <strong>{{ gap_skills|length }}</strong> priority skill gap(s) loaded as context. Pick a prompt below or ask anything.</p>
+          <div class="ai-welcome-grid">
+            <button type="button" class="ai-welcome-card" data-coach-prompt="Give me a 14-day study plan focused on {{ top_gap }} for {{ analysis.role or 'my target role' }}.">
+              <span class="eyebrow">SKILL GAP SPRINT</span>
+              <strong>14-day plan for {{ top_gap }}</strong>
+              <small>Step-by-step practice sequence from fundamentals to project proof.</small>
+            </button>
+            <button type="button" class="ai-welcome-card" data-coach-prompt="Ask me 3 technical interview questions tailored to {{ analysis.role or 'my role' }} and evaluate what strong answers cover.">
+              <span class="eyebrow">INTERVIEW PREP</span>
+              <strong>Role-specific mock questions</strong>
+              <small>Targeted questions calibrated to your recorded skill levels.</small>
+            </button>
+            <button type="button" class="ai-welcome-card" data-coach-prompt="What single portfolio project should I build next to demonstrate {{ top_gap }} and boost readiness?">
+              <span class="eyebrow">PORTFOLIO STRATEGY</span>
+              <strong>High-impact project blueprint</strong>
+              <small>Build tangible proof aligned with your career target.</small>
+            </button>
+            <button type="button" class="ai-welcome-card" data-coach-prompt="Explain my current skill gaps, assessment calibration, and what skill to tackle first.">
+              <span class="eyebrow">DIAGNOSTIC REVIEW</span>
+              <strong>Explain my readiness score</strong>
+              <small>Clear breakdown of bottlenecks and next steps.</small>
+            </button>
+          </div>
+        </div>
+      {% endif %}
     </div>
+
+    <div class="ai-error-banner" id="aiChatError" hidden role="alert">
+      <span id="aiChatErrorText"></span>
+      <button type="button" class="button button-small button-secondary" id="aiRetryButton">Retry</button>
+    </div>
+
     <form class="ai-chat-form" id="aiChatForm">
       <input type="hidden" id="aiCsrfToken" value="{{ csrf_token() }}">
-      <label for="aiChatInput">Your question</label>
+      <input type="hidden" id="aiSessionId" value="{{ active_session }}">
+      <label for="aiChatInput">Ask your career coach</label>
       <div class="ai-chat-input-row">
-        <textarea id="aiChatInput" maxlength="2000" rows="2" placeholder="Ask about skills, projects, or career preparation..." required {% if not ai_configured %}disabled{% endif %}></textarea>
-        <button class="button button-primary" type="submit" {% if not ai_configured %}disabled{% endif %}>Send <span>→</span></button>
+        <textarea id="aiChatInput" maxlength="2000" rows="2" placeholder="Ask about skill gaps, interview prep, project architecture, or weekly strategy…" required {% if not ai_configured %}disabled{% endif %}></textarea>
+        <button class="button button-primary" type="submit" {% if not ai_configured %}disabled{% endif %}>Send &rarr;</button>
       </div>
-      <p class="ai-status" id="aiChatStatus" role="status"></p>
+      <p class="muted" id="aiChatStatus" role="status" style="margin-top:8px;font-size:12.5px;"></p>
     </form>
   </section>
-  <aside class="card ai-plan-card">
-    <span class="eyebrow">TURN GAPS INTO ACTION</span>
-    <h2>Generate a growth plan</h2>
-    <p>The AI will create 3–5 sequenced tasks using your selected career goal and role-skill levels. Tasks are saved to your existing growth plan.</p>
-    <button class="button button-secondary" id="generateAiPlan" type="button" {% if not ai_configured or not has_career_goal %}disabled{% endif %}>Generate my plan <span>✦</span></button>
-    <p class="ai-status" id="aiPlanStatus" role="status"></p>
-    <div id="aiPlanResult" class="ai-plan-result" hidden></div>
-    <a class="subtle-link ai-plan-link" href="{{ url_for('main.growth_plan') }}">View saved growth plan →</a>
+
+  <!-- Right: AI Learning Roadmap Generator -->
+  <aside class="card sticky-panel">
+    <span class="eyebrow" style="color:var(--violet);">AI ROADMAP GENERATOR</span>
+    <h2 style="margin-top:4px;">Generate growth plan</h2>
+    <p class="muted" style="font-size:13.5px;margin:8px 0 14px;">Generate 3–5 sequenced tasks tailored to your {{ analysis.role or 'target role' }} skill gaps and save them straight to SQLite.</p>
+    <label style="margin-bottom:12px;">Roadmap focus
+      <select id="aiPlanFocus">
+        <option value="gaps" selected>Close priority skill gaps</option>
+        <option value="sprint">14-day quick-win sprint</option>
+        <option value="interview">Technical interview prep</option>
+        <option value="portfolio">Portfolio project build</option>
+      </select>
+    </label>
+    <button class="button button-ai button-full" id="generateAiPlan" type="button" {% if not ai_configured or not has_career_goal %}disabled{% endif %}>{{ icon('sparkles', 15) }} Generate my roadmap</button>
+    <p class="muted" id="aiPlanStatus" role="status" style="margin-top:10px;font-size:12.5px;"></p>
+    <div id="aiPlanResult" class="ai-plan-result" hidden style="margin-top:12px;"></div>
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+      <a class="text-link" href="{{ url_for('main.growth_plan') }}">Open Growth Plan &rarr;</a>
+    </div>
   </aside>
 </div>
 {% endblock %}

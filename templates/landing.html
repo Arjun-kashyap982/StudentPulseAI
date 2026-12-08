@@ -1,13 +1,117 @@
 {% extends "base.html" %}
-{% block title %}StudentPulse AI — Your career, in progress{% endblock %}
+{% block title %}StudentPulse AI — Career Intelligence & Readiness Platform{% endblock %}
 {% block public_content %}
 <div class="landing">
-  <nav class="public-nav"><a class="brand" href="{{ url_for('main.landing') }}"><span class="brand-mark">S</span><span>student<span class="brand-accent">pulse</span><small>AI CAREER COMPANION</small></span></a><div><a class="button button-quiet" href="{{ url_for('main.login') }}">Log in</a><a class="button button-primary" href="{{ url_for('main.register') }}">Get started <span>↗</span></a></div></nav>
+  <nav class="public-nav">
+    <a class="brand" href="{{ url_for('main.landing') }}">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <span class="brand-copy">
+        <span>student<span class="brand-accent">pulse</span></span>
+        <small>CAREER INTELLIGENCE</small>
+      </span>
+    </a>
+    <div class="public-nav-actions">
+      <a class="button button-quiet" href="{{ url_for('main.login') }}">Log in</a>
+      <a class="button button-primary" href="{{ url_for('main.register') }}">Get started &rarr;</a>
+    </div>
+  </nav>
+
   <section class="hero wrap">
-    <div class="hero-copy"><div class="eyebrow"><span class="pulse-dot"></span> CAREER READINESS, MADE PERSONAL</div><h1>Turn your potential<br>into <span>progress.</span></h1><p class="hero-lead">A clearer path from what you know today to the career you want tomorrow. Build skills, track evidence, and take your next best step.</p><div class="hero-actions"><a class="button button-primary button-large" href="{{ url_for('main.register') }}">Build my growth plan <span>↗</span></a><a class="text-link" href="{{ url_for('main.login') }}">Explore the demo <span>→</span></a></div><div class="hero-proof"><span class="proof-icon">✓</span> Transparent skill analysis <span class="proof-separator">·</span> Personal progress tracking</div></div>
-    <div class="hero-visual"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="visual-card readiness-card"><div class="visual-card-head"><span>ILLUSTRATIVE PRODUCT PREVIEW</span><span class="live-dot"></span></div><div class="readiness-ring"><div><strong>68<span>%</span></strong><small>Example readiness</small></div></div><div class="visual-skill-row"><span>Python</span><span class="skill-level">Intermediate</span><i style="--level:68%"></i></div><div class="visual-skill-row"><span>Data Structures</span><span class="skill-level">Developing</span><i style="--level:45%"></i></div><div class="visual-skill-row"><span>Git</span><span class="skill-level">Strong</span><i style="--level:84%"></i></div></div><div class="floating-note"><span class="note-icon">↗</span><div><strong>Your next step</strong><small>Practice API development</small></div></div><span class="visual-spark spark-a">✳</span><span class="visual-spark spark-b">✧</span></div>
+    <div class="hero-copy">
+      <div class="eyebrow">AI-POWERED CAREER READINESS</div>
+      <h1>Turn daily practice<br>into <span>measurable readiness.</span></h1>
+      <p class="hero-lead">StudentPulse connects your target career role, verified skill evidence, assessment calibration, and adaptive growth tasks into one intelligent workspace.</p>
+      <div class="hero-actions">
+        <a class="button button-primary button-large" href="{{ url_for('main.register') }}">Build my growth plan &rarr;</a>
+        <a class="text-link" href="{{ url_for('main.login') }}">Try Student &amp; Faculty demo &rarr;</a>
+      </div>
+      <div class="hero-proof">
+        <span class="proof-icon">01</span> Deterministic skill intelligence
+        <span>/</span>
+        <span class="proof-icon">02</span> Digital Twin &amp; What-If simulator
+        <span>/</span>
+        <span class="proof-icon">03</span> Faculty mentoring
+      </div>
+    </div>
+
+    <div class="hero-visual">
+      <div class="visual-card">
+        <div class="visual-card-head">
+          <span>ILLUSTRATIVE DIGITAL TWIN PREVIEW</span>
+          <span class="live-dot" aria-hidden="true"></span>
+        </div>
+        <div class="readiness-ring">
+          <div>
+            <strong>68<span>%</span></strong>
+            <small>Sample readiness</small>
+          </div>
+        </div>
+        <div class="visual-skill-row">
+          <span>Python</span>
+          <span class="skill-level">Intermediate</span>
+          <i style="--level:68%"></i>
+        </div>
+        <div class="visual-skill-row">
+          <span>Data Structures</span>
+          <span class="skill-level">Developing</span>
+          <i style="--level:45%"></i>
+        </div>
+        <div class="visual-skill-row">
+          <span>Git &amp; Workflows</span>
+          <span class="skill-level">Strong</span>
+          <i style="--level:84%"></i>
+        </div>
+      </div>
+    </div>
   </section>
-  <section class="feature-strip wrap"><div><span class="feature-icon">◎</span><strong>Know your gaps</strong><small>See exactly where to grow</small></div><div><span class="feature-icon">↗</span><strong>Get a clear plan</strong><small>Small steps, real momentum</small></div><div><span class="feature-icon">▤</span><strong>Show your progress</strong><small>Evidence that adds up</small></div></section>
-  <footer class="landing-footer wrap"><span>© 2026 StudentPulse AI</span><span>Built for student growth. Powered by your progress.</span><a href="{{ url_for('main.login') }}">Open demo account →</a></footer>
+
+  <section class="landing-product wrap">
+    <div class="landing-product-heading">
+      <span class="eyebrow">DESIGNED FOR REAL DEVELOPMENT</span>
+      <h2>Intelligence grounded in your own evidence.</h2>
+      <p>Every score, intervention, and chart comes directly from saved skills, assessments, projects, and learning tasks.</p>
+    </div>
+    <div class="landing-product-grid">
+      <article class="landing-product-card">
+        <span>01 / SKILL MAP</span>
+        <h3>Interactive dependency graph</h3>
+        <p>Inspect prerequisite relationships, identify missing foundations, and convert gaps straight into growth tasks.</p>
+      </article>
+      <article class="landing-product-card">
+        <span>02 / CALIBRATION</span>
+        <h3>Confidence vs. actual ability</h3>
+        <p>Spot overconfidence or underconfidence across assessments and monitor skill retention before knowledge fades.</p>
+      </article>
+      <article class="landing-product-card">
+        <span>03 / FACULTY COMMAND</span>
+        <h3>Cohort analytics &amp; mentoring</h3>
+        <p>Role-based faculty dashboards highlight students needing support, assign targeted tasks, and export cohort reports.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="feature-strip wrap">
+    <div>
+      <span class="feature-icon">TWIN</span>
+      <strong>Student Digital Twin</strong>
+      <small>Live readiness, retention, and proof profile</small>
+    </div>
+    <div>
+      <span class="feature-icon">COACH</span>
+      <strong>Context-aware AI Coach</strong>
+      <small>Persisted career guidance &amp; plan generation</small>
+    </div>
+    <div>
+      <span class="feature-icon">API</span>
+      <strong>OpenAPI 3.1 REST v1</strong>
+      <small>Session-scoped JSON endpoints for your data</small>
+    </div>
+  </section>
+
+  <footer class="landing-footer wrap">
+    <span>StudentPulse AI</span>
+    <span>Built for student growth. Grounded in account-scoped data.</span>
+    <a href="{{ url_for('main.login') }}">Open demo workspace &rarr;</a>
+  </footer>
 </div>
 {% endblock %}

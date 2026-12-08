@@ -1,7 +1,202 @@
 {% extends "base.html" %}
-{% block title %}Certifications — StudentPulse AI{% endblock %}{% block breadcrumb %}Certifications{% endblock %}
+{% from "_icons.html" import icon %}
+{% block title %}Certifications — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Certifications{% endblock %}
 {% block content %}
-<section class="page-heading"><div><div class="eyebrow">RECOGNIZE WHAT YOU'VE LEARNED</div><h1>Certifications</h1><p>Keep certificates and learning milestones alongside your project evidence.</p></div></section>
-<div class="content-columns"><section class="card form-card"><div class="card-top"><div><span class="eyebrow">CREDENTIALS</span><h2>Your certifications <span class="count-badge">{{ certifications|length }}</span></h2></div></div>{% if certifications %}<div class="portfolio-list">{% for item in certifications %}<article class="portfolio-item"><div class="portfolio-icon certificate-icon">◇</div><div class="portfolio-body"><div class="portfolio-title"><h3>{{ item['name'] }}</h3><form method="post" action="{{ url_for('main.delete_certification', certificate_id=item['id']) }}" data-confirm="Remove {{ item['name'] }} from your certifications?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button" type="submit" aria-label="Delete certification">×</button></form></div><p>{{ item['issuer'] or 'Issuing organization not specified' }}</p><div class="task-meta">{% if item['issue_date'] %}<span>Issued {{ item['issue_date'] }}</span>{% endif %}</div>{% if item['link'] %}<a class="resource-link" href="{{ item['link'] }}" target="_blank" rel="noopener noreferrer">View certificate ↗</a>{% endif %}<details class="record-edit"><summary>Edit certification details</summary><form method="post" class="form-stack record-edit-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="edit"><input type="hidden" name="certificate_id" value="{{ item['id'] }}"><label>Certificate name<input name="name" maxlength="120" value="{{ item['name'] }}" required></label><label>Issuing organization<input name="issuer" maxlength="120" value="{{ item['issuer'] }}"></label><label>Issue date<input type="date" name="issue_date" value="{{ item['issue_date'] }}"></label><label>Certificate link<input type="url" name="link" value="{{ item['link'] }}"></label><button class="button button-small button-secondary" type="submit">Save changes</button></form></details></div></article>{% endfor %}</div>{% else %}<div class="empty-state"><img class="empty-illustration" src="{{ url_for('static', filename='images/empty-certification-trophy.svg') }}" alt="Trophy representing certifications you can add to your learning record" loading="lazy" decoding="async"><strong>No certifications added</strong><p>Record certificates that support your learning journey.</p></div>{% endif %}</section>
-<aside class="card form-card"><div class="card-top"><div><span class="eyebrow">ADD CREDENTIAL</span><h2>New certification</h2></div></div><form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Certificate name<input name="name" maxlength="120" required></label><label>Issuing organization<input name="issuer" maxlength="120" placeholder="Organization or course provider"></label><label>Issue date<input type="date" name="issue_date"></label><label>Certificate link <small>(optional)</small><input type="url" name="link" placeholder="https://..."></label><button class="button button-primary" type="submit">Add certification <span>+</span></button></form></aside></div>
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">ACHIEVEMENT GALLERY</span>
+    <h1>Certifications &amp; credentials</h1>
+    <p>Organize verified learning credentials, issuing organizations, associated skills, and your achievement timeline.</p>
+  </div>
+  <div class="heading-actions">
+    <div class="score-chip">
+      <span>CREDENTIALS</span>
+      <strong>{{ certifications|length }}</strong>
+    </div>
+    <button class="button button-primary" type="button" data-modal-open="#addCertModal">{{ icon('plus', 15) }} Add certification</button>
+  </div>
+</section>
+
+<section class="certificate-gallery" aria-label="Saved certifications">
+  {% if certifications %}
+    {% for item in certifications %}
+    <article class="card certificate-card">
+      <div class="certificate-thumb">
+        <div class="certificate-medallion" aria-hidden="true">{{ icon('certifications', 24) }}</div>
+        <div style="flex:1;min-width:0;">
+          <span class="eyebrow">{{ item['issue_date'] or 'DATE NOT RECORDED' }}</span>
+          <h2 style="font-size:18px;margin-top:2px;">{{ item['name'] }}</h2>
+          <p class="muted" style="font-size:13.5px;margin-top:2px;">{{ item['issuer'] or 'Issuing organization not specified' }}</p>
+        </div>
+        <form method="post" action="{{ url_for('main.delete_certification', certificate_id=item['id']) }}" data-confirm="Remove {{ item['name'] }} from your certifications?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="icon-button" type="submit" aria-label="Delete certification">×</button>
+        </form>
+      </div>
+
+      {% if item['selected_skill_names'] %}
+      <div class="evidence-tags">
+        {% for skill in item['selected_skill_names'] %}
+          <span>{{ skill }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:10px;border-top:1px solid var(--border);">
+        <div style="display:flex;gap:10px;align-items:center;">
+          {% if item['link'] %}
+            <span class="badge badge-emerald" style="font-size:11px;">Verified URL</span>
+            <a class="text-link" href="{{ item['link'] }}" target="_blank" rel="noopener noreferrer">Verify &nearr;</a>
+          {% else %}
+            <span class="count-badge" style="font-size:11px;">No URL attached</span>
+          {% endif %}
+          <button class="button button-small button-secondary" type="button" data-cert-view
+            data-cert-name="{{ item['name'] }}"
+            data-cert-issuer="{{ item['issuer'] or 'Not specified' }}"
+            data-cert-date="{{ item['issue_date'] or 'Not recorded' }}"
+            data-cert-link="{{ item['link'] or '' }}"
+            data-cert-skills="{{ item['selected_skill_names']|join(', ') }}">
+            Details
+          </button>
+        </div>
+
+        <details class="record-edit" style="margin-top:0;">
+          <summary>Edit</summary>
+          <form method="post" class="form-stack record-edit-form" style="min-width:260px;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="edit">
+            <input type="hidden" name="certificate_id" value="{{ item['id'] }}">
+            <label>Certificate name<input name="name" maxlength="120" value="{{ item['name'] }}" required></label>
+            <label>Issuing organization<input name="issuer" maxlength="120" value="{{ item['issuer'] }}"></label>
+            <label>Issue date<input type="date" name="issue_date" value="{{ item['issue_date'] }}"></label>
+            <label>Verification link<input type="url" name="link" value="{{ item['link'] }}" placeholder="https://..."></label>
+            {% if skill_options %}
+            <fieldset class="skill-tag-picker">
+              <legend>Related skills</legend>
+              {% for skill in skill_options %}
+                <label><input type="checkbox" name="skill_names" value="{{ skill }}" {% if skill in item['selected_skill_names'] %}checked{% endif %}>{{ skill }}</label>
+              {% endfor %}
+            </fieldset>
+            {% endif %}
+            <button class="button button-small button-primary" type="submit">Save credential</button>
+          </form>
+        </details>
+      </div>
+    </article>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state" style="grid-column:1 / -1;">
+      <img class="empty-illustration" src="{{ url_for('static', filename='images/empty-certification-trophy.svg') }}" alt="A trophy waiting for your first credential" loading="lazy">
+      <strong>No credentials saved yet</strong>
+      <p>Add a certificate you have earned, include its verification URL, and connect it to your skills.</p>
+      <button class="button button-primary" type="button" data-modal-open="#addCertModal">Add your first certification</button>
+    </div>
+  {% endif %}
+</section>
+
+{% if certifications %}
+<section class="card section-block">
+  <div class="card-top">
+    <div>
+      <span class="eyebrow">ACHIEVEMENT TIMELINE</span>
+      <h2>Credential history</h2>
+    </div>
+  </div>
+  <ol class="career-timeline-list">
+    {% for item in certifications %}
+    <li>
+      <span class="timeline-point"></span>
+      <div>
+        <span><strong>{{ item['name'] }}</strong> <span class="muted">· {{ item['issuer'] or 'Issuer unlisted' }}</span></span>
+        <time>{{ item['issue_date'] or 'Undated' }}</time>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+<!-- Certificate Detail View Modal -->
+<dialog class="workspace-dialog" id="certDetailModal" aria-labelledby="certDetailTitle">
+  <div class="dialog-header">
+    <div>
+      <span class="eyebrow">CREDENTIAL RECORD</span>
+      <h2 id="certDetailTitle">Certificate details</h2>
+    </div>
+    <button class="icon-button" type="button" data-dialog-close aria-label="Close modal">×</button>
+  </div>
+  <div style="display:grid;gap:14px;">
+    <div class="certificate-thumb">
+      <div class="certificate-medallion">{{ icon('certifications', 24) }}</div>
+      <div>
+        <strong id="certDetailName" style="font-size:17px;display:block;"></strong>
+        <span class="muted" id="certDetailIssuer" style="font-size:13.5px;"></span>
+      </div>
+    </div>
+    <div style="display:grid;gap:8px;font-size:14px;">
+      <div style="display:flex;justify-content:space-between;"><span class="muted">Issue date</span><strong id="certDetailDate"></strong></div>
+      <div style="display:flex;justify-content:space-between;gap:12px;"><span class="muted">Associated skills</span><strong id="certDetailSkills" style="text-align:right;"></strong></div>
+    </div>
+    <div class="dialog-actions">
+      <button class="button button-secondary" type="button" data-dialog-close>Close</button>
+      <a class="button button-primary" id="certDetailLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Verify credential &nearr;</a>
+    </div>
+  </div>
+</dialog>
+
+<!-- Add Certification Modal -->
+<dialog class="workspace-dialog" id="addCertModal" aria-labelledby="addCertTitle">
+  <div class="dialog-header">
+    <div>
+      <span class="eyebrow">ADD CREDENTIAL</span>
+      <h2 id="addCertTitle">New certification</h2>
+    </div>
+    <button class="icon-button" type="button" data-dialog-close aria-label="Close modal">×</button>
+  </div>
+  <form method="post" class="form-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Certificate name<input name="name" maxlength="120" required></label>
+    <label>Issuing organization<input name="issuer" maxlength="120" placeholder="e.g. Coursera, AWS, NPTEL"></label>
+    <label>Issue date<input type="date" name="issue_date"></label>
+    <label>Verification link <small>(optional)</small><input type="url" name="link" placeholder="https://..."></label>
+    {% if skill_options %}
+    <fieldset class="skill-tag-picker">
+      <legend>Related skills</legend>
+      {% for skill in skill_options %}
+        <label><input type="checkbox" name="skill_names" value="{{ skill }}">{{ skill }}</label>
+      {% endfor %}
+    </fieldset>
+    {% else %}
+      <p class="form-hint">Add skills first to link them to this credential.</p>
+    {% endif %}
+    <div class="dialog-actions">
+      <button class="button button-secondary" type="button" data-dialog-close>Cancel</button>
+      <button class="button button-primary" type="submit">Add certification +</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const modal = document.getElementById("certDetailModal");
+  if (!modal) return;
+  document.querySelectorAll("[data-cert-view]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("certDetailName").textContent = btn.dataset.certName || "";
+      document.getElementById("certDetailIssuer").textContent = btn.dataset.certIssuer || "";
+      document.getElementById("certDetailDate").textContent = btn.dataset.certDate || "";
+      document.getElementById("certDetailSkills").textContent = btn.dataset.certSkills || "None linked";
+      const link = document.getElementById("certDetailLink");
+      if (btn.dataset.certLink) {
+        link.href = btn.dataset.certLink;
+        link.hidden = false;
+      } else {
+        link.hidden = true;
+      }
+      modal.showModal();
+    });
+  });
+});
+</script>
 {% endblock %}

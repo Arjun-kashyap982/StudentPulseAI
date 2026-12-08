@@ -1,22 +1,437 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Overview — StudentPulse AI{% endblock %}
 {% block breadcrumb %}Overview{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endblock %}
 {% block content %}
-<section class="page-heading heading-between dashboard-welcome"><div class="dashboard-welcome-copy"><div><div class="eyebrow">YOUR CAREER READINESS</div><h1>Good to see you, {{ data.profile['name'].split(' (')[0] }}<span class="heading-dot">.</span></h1><p>Small steps today add up to meaningful progress.</p></div><img class="dashboard-hero-art" src="{{ url_for('static', filename='images/dashboard-career-growth.svg') }}" alt="Student building skills beside a rising career progress path" decoding="async"></div><a class="button button-primary" href="{{ url_for('main.growth_plan') }}">View growth plan <span>→</span></a></section>
-{% if data.profile['email'] == 'demo@studentpulse.ai' %}<div class="demo-banner"><span>DEMO PROFILE</span> This account contains clearly labeled sample information for faculty demonstrations.</div>{% endif %}
-<section class="dashboard-grid">
-  <article class="card readiness-panel"><div class="card-top"><div><span class="eyebrow">CAREER READINESS</span><h2>{{ data.analysis.role or 'Choose a career goal' }}</h2></div><a class="subtle-link" href="{{ url_for('main.career') }}">Edit goal ↗</a></div><div class="readiness-content"><div class="big-ring" style="--progress:{{ data.analysis.readiness }}%"><div><strong>{{ data.analysis.readiness }}<small>%</small></strong><span>Readiness</span></div></div><div class="readiness-summary"><strong>{{ data.analysis.readiness }}% aligned to role skills</strong><p>Based on your recorded proficiency compared with the target levels for this pathway.</p><div class="tiny-stats"><span><i class="status-dot strong"></i>{{ data.analysis.skills|selectattr('status','equalto','Strong')|list|length }} strong</span><span><i class="status-dot developing"></i>{{ data.analysis.skills|selectattr('status','equalto','Developing')|list|length }} developing</span><span><i class="status-dot missing"></i>{{ data.analysis.skills|selectattr('status','equalto','Missing')|list|length }} missing</span></div></div></div></article>
-  <article class="card task-summary"><div class="card-top"><div><span class="eyebrow">GROWTH PLAN</span><h2>Keep your momentum</h2></div><a class="subtle-link" href="{{ url_for('main.growth_plan') }}">All tasks ↗</a></div><div class="task-progress"><div class="progress-label"><span>{{ data.completed }} of {{ data.completed + data.pending }} tasks complete</span><b>{{ data.task_progress }}%</b></div><div class="progress-track"><i style="width:{{ data.task_progress }}%"></i></div></div><div class="task-counts"><div><strong>{{ data.completed }}</strong><span>Completed</span></div><div><strong>{{ data.pending }}</strong><span>In progress</span></div></div><div class="next-task">{% set next_task = data.tasks|selectattr('completed','equalto',0)|first %}{% if next_task %}<span class="next-task-icon">↗</span><div><small>NEXT UP</small><strong>{{ next_task['title'] }}</strong><span>{{ next_task['skill_name'] }} · {{ next_task['estimated_minutes'] }} min</span></div><a href="{{ url_for('main.growth_plan') }}">→</a>{% else %}<span class="muted">Add a task or choose a career goal to get started.</span>{% endif %}</div></article>
-  <article class="card skill-card"><div class="card-top"><div><span class="eyebrow">SKILL SNAPSHOT</span><h2>Your toolkit</h2></div><a class="subtle-link" href="{{ url_for('main.skills') }}">Manage skills ↗</a></div>{% if data.analysis.skills %}<div class="skill-list compact">{% for item in data.analysis.skills[:5] %}<div class="skill-item"><div class="skill-item-top"><span>{{ item.name }}</span><span class="skill-status {{ item.status|lower }}">{{ item.status }}</span></div><div class="progress-track thin"><i class="{{ item.status|lower }}" style="width:{{ item.score }}%"></i></div></div>{% endfor %}</div>{% else %}<div class="empty-state"><img class="empty-illustration" src="{{ url_for('static', filename='images/empty-skills-robot.svg') }}" alt="Friendly robot ready to help you add your first skill" loading="lazy" decoding="async"><strong>Start with your skills</strong><p>Add skills to see how they match your career goal.</p><a href="{{ url_for('main.skills') }}">Add a skill →</a></div>{% endif %}</article>
-  <article class="card activity-card"><div class="card-top"><div><span class="eyebrow">RECENT ACTIVITY</span><h2>Progress, as it happens</h2></div><a class="subtle-link" href="{{ url_for('main.analytics') }}">Analytics ↗</a></div>{% if data.recent %}<div class="activity-list">{% for activity in data.recent %}<div class="activity-row"><span class="activity-mark">✓</span><div><strong>{{ activity['message'] }}</strong><small>{{ activity['created_at'] }}</small></div></div>{% endfor %}</div>{% else %}<p class="muted">Your activity will appear here as you build your profile.</p>{% endif %}</article>
+{% set strong_count = data.analysis.skills|selectattr('status','equalto','Strong')|list|length %}
+{% set dev_count = data.analysis.skills|selectattr('status','equalto','Developing')|list|length %}
+{% set miss_count = data.analysis.skills|selectattr('status','equalto','Missing')|list|length %}
+{% set total_skills = data.analysis.skills|length %}
+
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">CAREER COMMAND CENTER</span>
+    <h1>Welcome back, {{ data.profile['name'].split(' (')[0] }}</h1>
+    <p>
+      {% if data.analysis.role %}
+        Tracking your readiness for <strong>{{ data.analysis.role }}</strong>
+        <span class="badge badge-blue" style="margin-left:8px;">{{ data.digital_twin.tier }}</span>
+      {% else %}
+        Choose a target career pathway to activate readiness scoring, skill gap mapping, and personalized AI guidance.
+      {% endif %}
+    </p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-secondary" href="{{ url_for('main.assessments') }}">Log assessment</a>
+    <a class="button button-ai" href="{{ url_for('main.ai_coach') }}">{{ icon('sparkles', 15) }} Ask AI Coach</a>
+    <a class="button button-primary" href="{{ url_for('main.growth_plan') }}">Open growth plan</a>
+  </div>
 </section>
-<section class="section-block"><div class="section-heading"><div><span class="eyebrow">RECOMMENDED NEXT</span><h2>Actions picked for your path</h2></div><a class="subtle-link" href="{{ url_for('main.gap_analysis') }}">See gap analysis ↗</a></div><div class="recommendation-grid">{% for item in data.recommendations[:3] %}<article class="card recommendation-card"><div class="recommendation-top"><span class="priority-pill {{ item.priority|lower }}">{{ item.priority }} priority</span><span class="time-estimate">◷ {{ item.minutes }} min</span></div><h3>{{ item.title }}</h3><p>{{ item.description }}</p><div class="recommendation-foot"><span>Skill · {{ item.skill }}</span><span class="source-tag">{{ item.source }}</span></div></article>{% else %}<div class="card empty-wide">Choose a career goal and add skills to receive tailored next steps.</div>{% endfor %}</div></section>
-<section class="section-block dashboard-insights">
-  <article class="card weekly-card"><div class="card-top"><div><span class="eyebrow">WEEKLY FOCUS</span><h2>Your learning goal</h2></div><a class="subtle-link" href="{{ url_for('main.profile') }}">Edit goal ↗</a></div><div class="weekly-score"><strong>{{ data.weekly_completed }}<small> / {{ data.weekly_goal }}</small></strong><span>tasks completed in the last 7 days</span></div><div class="progress-track"><i style="width:{{ data.weekly_progress }}%"></i></div><small class="weekly-hint">{{ data.weekly_progress }}% of your weekly task goal</small></article>
-  <article class="card deadline-card"><div class="card-top"><div><span class="eyebrow">UP NEXT</span><h2>Task deadlines</h2></div><a class="subtle-link" href="{{ url_for('main.growth_plan') }}">Growth plan ↗</a></div>
-    {% if data.overdue_tasks %}<div class="deadline-list"><strong class="deadline-warning">Overdue</strong>{% for task in data.overdue_tasks %}<div class="deadline-row"><span>{{ task['title'] }}</span><time>{{ task['due_date'] }}</time></div>{% endfor %}</div>{% endif %}
-    {% if data.upcoming_tasks %}<div class="deadline-list">{% for task in data.upcoming_tasks %}<div class="deadline-row"><span>{{ task['title'] }}</span><time>{{ task['due_date'] }}</time></div>{% endfor %}</div>{% elif not data.overdue_tasks %}<p class="muted deadline-empty">No upcoming deadlines. Add a due date to a growth task to keep it on track.</p>{% endif %}
-  </article>
-  <article class="card achievements-card"><div class="card-top"><div><span class="eyebrow">ACHIEVEMENTS</span><h2>Milestones earned</h2></div><span class="count-badge">{{ data.achievements|selectattr('unlocked')|list|length }} / {{ data.achievements|length }}</span></div><div class="achievement-grid">{% for achievement in data.achievements %}<div class="achievement-item {% if achievement.unlocked %}unlocked{% endif %}"><span aria-hidden="true">{{ '✓' if achievement.unlocked else '·' }}</span><div><strong>{{ achievement.title }}</strong><small>{{ achievement.description }}</small></div></div>{% endfor %}</div></article>
+
+{% if data.profile['email'] == 'demo@studentpulse.ai' %}
+<div class="demo-banner">
+  <span>DEMO PROFILE</span>
+  <div>Sample student records are loaded so you can explore every workflow immediately.</div>
+</div>
+{% endif %}
+
+<!-- Hero Band: Prominent Readiness Gauge + Today's Tasks -->
+<section class="overview-hero" aria-label="Career readiness and today's tasks">
+  <div class="overview-readiness">
+    <div class="overview-gauge" role="img" aria-label="Career readiness is {{ data.analysis.readiness }} percent">
+      <svg viewBox="0 0 120 120" class="overview-gauge-svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="overviewReadinessGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#06b6d4"/>
+            <stop offset="100%" stop-color="#2563eb"/>
+          </linearGradient>
+        </defs>
+        <circle class="overview-gauge-track" cx="60" cy="60" r="50"/>
+        <circle class="overview-gauge-fill" cx="60" cy="60" r="50"
+          stroke="url(#overviewReadinessGrad)"
+          stroke-dasharray="314.16"
+          stroke-dashoffset="{{ (314.16 * (1 - (data.analysis.readiness / 100)))|round(2) }}"/>
+      </svg>
+      <div class="overview-gauge-center">
+        <strong class="tabular">{{ data.analysis.readiness }}<small>%</small></strong>
+        <span>Readiness</span>
+      </div>
+    </div>
+
+    <div class="overview-role-body">
+      <div class="overview-role-top">
+        <span class="eyebrow">SELECTED CAREER GOAL</span>
+        {% if data.analysis.role %}
+          <a class="subtle-link" href="{{ url_for('main.gap_analysis') }}">Skill Gap Map &rarr;</a>
+        {% else %}
+          <a class="subtle-link" href="{{ url_for('main.career') }}">Explore roles &rarr;</a>
+        {% endif %}
+      </div>
+      <h2>{{ data.analysis.role or 'Choose a career path' }}</h2>
+      <p>
+        {% if data.analysis.role %}
+          Calculated directly from your saved proficiency levels against {{ total_skills }} core pathway competencies.
+        {% else %}
+          Explore five curated tech career roles and see how your existing skills align.
+        {% endif %}
+      </p>
+
+      {% if not data.analysis.role and data.skill_count == 0 %}
+        <img class="empty-illustration" src="{{ url_for('static', filename='images/empty-skills-robot.svg') }}" alt="Guide ready to help you begin tracking skills" loading="lazy">
+      {% endif %}
+
+      {% if total_skills %}
+      <div class="overview-coverage-bar" aria-hidden="true">
+        <span class="seg-strong" style="width:{{ (strong_count / total_skills * 100)|round(1) }}%"></span>
+        <span class="seg-developing" style="width:{{ (dev_count / total_skills * 100)|round(1) }}%"></span>
+        <span class="seg-missing" style="width:{{ (miss_count / total_skills * 100)|round(1) }}%"></span>
+      </div>
+      {% endif %}
+
+      <div class="skill-dot-summary">
+        <span><i class="status-dot strong"></i><strong>{{ strong_count }}</strong> at target</span>
+        <span><i class="status-dot developing"></i><strong>{{ dev_count }}</strong> developing</span>
+        <span><i class="status-dot missing"></i><strong>{{ miss_count }}</strong> missing</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="overview-tasks">
+    <div class="overview-tasks-head">
+      <div>
+        <span class="eyebrow">TODAY'S RECOMMENDED TASKS</span>
+        <h2>Priority queue</h2>
+      </div>
+      <a class="subtle-link" href="{{ url_for('main.growth_plan') }}">All tasks &rarr;</a>
+    </div>
+
+    {% if data.overdue_tasks %}
+      <div class="overdue-alert">
+        {{ icon('alert', 16) }}
+        <span>{{ data.overdue_tasks|length }} task{% if data.overdue_tasks|length != 1 %}s{% endif %} past due — review your schedule.</span>
+      </div>
+    {% endif %}
+
+    {% if data.today_priorities %}
+      <ol class="overview-task-list">
+        {% for task in data.today_priorities %}
+        <li>
+          <form method="post" action="{{ url_for('main.growth_plan') }}" class="priority-complete-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="toggle">
+            <input type="hidden" name="task_id" value="{{ task['id'] }}">
+            <button class="check-button" type="submit" aria-label="Complete {{ task['title'] }}"></button>
+          </form>
+          <div class="overview-task-copy">
+            <strong>{{ task['title'] }}</strong>
+            <small>{{ task['skill_name'] or 'General growth' }}{% if task['due_date'] %} · Due {{ task['due_date'] }}{% endif %}</small>
+          </div>
+          <span class="priority-pill {{ task['priority']|lower }}">{{ task['priority'] }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <div class="overview-tasks-empty">
+        <strong>You're caught up for today</strong>
+        <p>Add a new learning step or adapt your growth plan to keep momentum steady.</p>
+        <a class="text-link" href="{{ url_for('main.growth_plan') }}">Open growth plan &rarr;</a>
+      </div>
+    {% endif %}
+
+    <div class="overview-tasks-foot">
+      <span>{{ data.completed }} completed · {{ data.pending }} open</span>
+      <span>{{ data.task_progress }}% plan complete</span>
+    </div>
+  </div>
 </section>
+
+<!-- Weekly Performance & Profile Telemetry Strip -->
+<section class="kpi-strip" aria-label="Weekly performance and profile metrics">
+  <div class="kpi-cell">
+    <span class="eyebrow">WEEKLY PERFORMANCE</span>
+    <strong class="tabular">{{ data.weekly_completed }} <span class="kpi-denom">/ {{ data.weekly_goal }}</span></strong>
+    <small>{{ data.weekly_progress }}% of 7-day goal</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">LEARNING STREAK</span>
+    <strong class="tabular">{{ data.streak.current }} day{% if data.streak.current != 1 %}s{% endif %}</strong>
+    <small>Best {{ data.streak.longest }}d · {{ data.streak.active_days_30 }} active days (30d)</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">PORTFOLIO PROOF</span>
+    <strong class="tabular">{{ data.evidence_map.coverage_percent }}%</strong>
+    <small>{{ data.project_count }} projects · {{ data.certificate_count }} credentials</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">PROFILE HEALTH</span>
+    <strong class="tabular">{{ data.profile_completeness.percent }}%</strong>
+    <small>{{ data.skill_count }} skills recorded</small>
+  </div>
+</section>
+
+<!-- Main Workspace: AI Insights + Activity Chart & Deadlines -->
+<section class="overview-workspace">
+  <div class="overview-intel-col">
+    <!-- AI-Generated Insights -->
+    <div class="overview-ai-panel">
+      <div class="overview-ai-head">
+        <div>
+          <span class="eyebrow overview-ai-eyebrow">{{ icon('sparkles', 13) }} AI CAREER INTELLIGENCE</span>
+          <h2>AI-generated insights &amp; synthesis</h2>
+          <p>Analyze your live readiness, assessment scores, and skill gaps. Account PII is never shared.</p>
+        </div>
+        <div class="overview-ai-action">
+          <input type="hidden" id="dashboardCsrfToken" value="{{ csrf_token() }}">
+          {% if ai_configured %}
+            <button class="button button-ai" id="generateDashboardInsight" type="button">{{ icon('sparkles', 15) }} Generate insights</button>
+          {% else %}
+            <a class="button button-ai" href="{{ url_for('main.ai_coach') }}">Open AI Coach &rarr;</a>
+          {% endif %}
+        </div>
+      </div>
+      <div id="dashboardAiSkeleton" hidden class="overview-ai-skeleton">
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line short"></div>
+      </div>
+      <p class="overview-ai-status" id="dashboardAiStatus" role="status"></p>
+      <div class="ai-generated-insight" id="dashboardAiResult" aria-live="polite" hidden></div>
+    </div>
+
+    <!-- Recommended Next Step -->
+    <div>
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">NEXT BEST ACTION</span>
+          <h2>Recommended focus</h2>
+        </div>
+        <span class="badge badge-blue">{{ data.next_action.category }}</span>
+      </div>
+      <div class="overview-next-action">
+        <div>
+          <h3>{{ data.next_action.title }}</h3>
+          <p>{{ data.next_action.reason }}</p>
+        </div>
+        <a class="button button-primary button-small" href="{{ url_for(data.next_action.action_endpoint) }}">{{ data.next_action.action_label }} &rarr;</a>
+      </div>
+    </div>
+
+    <!-- Smart Interventions, Advisor Feedback & Retention -->
+    {% if data.interventions or data.faculty_feedback or data.retention_reviews %}
+    <div>
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">DIAGNOSTICS &amp; MENTOR SIGNALS</span>
+          <h2>Smart interventions</h2>
+        </div>
+        <a class="subtle-link" href="{{ url_for('main.skills') }}">Manage skills &rarr;</a>
+      </div>
+      <div class="overview-signal-list">
+        {% for item in data.interventions[:3] %}
+        <div class="overview-signal-row severity-{{ item.severity }}">
+          <span class="signal-indicator" aria-hidden="true"></span>
+          <div class="signal-copy">
+            <strong>{{ item.title }}</strong>
+            <p>{{ item.reason }}</p>
+          </div>
+          <a class="subtle-link" href="{{ url_for(item.action_endpoint) }}">{{ item.action_label }} &rarr;</a>
+        </div>
+        {% endfor %}
+        {% for fb in data.faculty_feedback[:2] %}
+        <div class="overview-signal-row is-mentor">
+          <span class="signal-indicator" aria-hidden="true"></span>
+          <div class="signal-copy">
+            <strong>{{ fb.faculty_name }} · {{ fb.feedback_type }}{% if fb.target_title %} ({{ fb.target_title }}){% endif %}</strong>
+            <p>{{ fb.message }}</p>
+          </div>
+        </div>
+        {% endfor %}
+        {% for rev in data.retention_reviews[:2] %}
+        <div class="overview-signal-row severity-medium">
+          <span class="signal-indicator" aria-hidden="true"></span>
+          <div class="signal-copy">
+            <strong>Revisit {{ rev.name }}</strong>
+            <p>{{ rev.days_since }} days since your last logged practice.</p>
+          </div>
+          <form method="post" action="{{ url_for('main.skills') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="practice">
+            <input type="hidden" name="skill_id" value="{{ rev.id }}">
+            <button class="button button-small button-secondary" type="submit">Log practice</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right Column: Learning Activity Chart + Upcoming Deadlines & Score Deltas -->
+  <aside class="overview-momentum-col">
+    <div class="card overview-weekly-card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">LEARNING ACTIVITY CHART</span>
+          <h2>Last 7 days</h2>
+        </div>
+        <a class="subtle-link" href="{{ url_for('main.analytics') }}">Full analytics &rarr;</a>
+      </div>
+
+      <div class="overview-weekly-summary">
+        <div class="overview-weekly-meta">
+          <span>Weekly goal progress</span>
+          <strong class="tabular">{{ data.weekly_progress }}%</strong>
+        </div>
+        <div class="progress-track">
+          <i style="width:{{ data.weekly_progress }}%"></i>
+        </div>
+      </div>
+
+      <div style="height:170px;margin-top:14px;">
+        <canvas id="overviewWeeklyChart" aria-label="7-day learning activity chart"></canvas>
+      </div>
+
+      <div class="overview-sublists">
+        <div class="overview-sublist">
+          <span class="eyebrow">UPCOMING DEADLINES</span>
+          {% if data.upcoming_tasks %}
+            <ul class="deadline-list">
+              {% for task in data.upcoming_tasks[:3] %}
+              <li>
+                <span class="deadline-dot"></span>
+                <span><strong>{{ task['title'] }}</strong><small>{{ task['due_date'] }}</small></span>
+              </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted overview-subempty">No upcoming deadlines set.</p>
+          {% endif %}
+        </div>
+
+        <div class="overview-sublist">
+          <span class="eyebrow">ASSESSMENT DELTAS</span>
+          {% if data.performance_changes %}
+            <ul class="deadline-list">
+              {% for item in data.performance_changes %}
+              <li>
+                <span class="deadline-dot" style="background:{{ 'var(--emerald-bright)' if item.change >= 0 else 'var(--rose-bright)' }}"></span>
+                <span><strong>{{ item.skill }} ({{ '%+d'|format(item.change) }} pts)</strong><small>{{ item.first }}% &rarr; {{ item.latest }}%</small></span>
+              </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted overview-subempty">Log 2+ assessments for a skill to track score delta.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </aside>
+</section>
+
+<!-- Recent Achievements -->
+<section class="overview-band">
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">MILESTONES</span>
+      <h2>Recent achievements</h2>
+    </div>
+    <span class="count-badge">{{ data.achievements|selectattr('unlocked')|list|length }} / {{ data.achievements|length }} unlocked</span>
+  </div>
+  <div class="overview-achievements">
+    {% for ach in data.achievements %}
+    <div class="overview-achievement {% if ach.unlocked %}is-unlocked{% endif %}">
+      <span class="achievement-badge" aria-hidden="true">
+        {% if ach.unlocked %}{{ icon('check', 14) }}{% else %}{{ icon('trophy', 14) }}{% endif %}
+      </span>
+      <div>
+        <strong>{{ ach.title }}</strong>
+        <small>{{ ach.description }}</small>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Portfolio Proof Map -->
+<section class="overview-band">
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">PORTFOLIO PROOF MAP</span>
+      <h2>Evidence supporting your target role</h2>
+    </div>
+    <a class="subtle-link" href="{{ url_for('main.projects') }}">Manage portfolio &rarr;</a>
+  </div>
+  {% if data.evidence_map.total %}
+    <div class="progress-track" role="progressbar" aria-valuenow="{{ data.evidence_map.coverage_percent }}" aria-valuemin="0" aria-valuemax="100">
+      <i style="width:{{ data.evidence_map.coverage_percent }}%"></i>
+    </div>
+    <div class="evidence-skill-grid">
+      {% for item in data.evidence_map.skills[:6] %}
+      <div class="evidence-skill-row {% if item.covered %}is-covered{% endif %}">
+        <span class="evidence-dot" aria-hidden="true"></span>
+        <div>
+          <strong>{{ item.name }}</strong>
+          <small>{% if item.sources %}{{ item.sources|map(attribute='label')|list|unique|join(', ') }}{% else %}No linked evidence yet{% endif %}</small>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">Choose a career goal to map your projects and certifications against target skills.</p>
+  {% endif %}
+</section>
+
+<script id="overviewWeeklyData" type="application/json">{{ {
+  'labels': data.weekly_activity|map(attribute='label')|list,
+  'counts': data.weekly_activity|map(attribute='completed')|list
+}|tojson }}</script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const raw = document.getElementById("overviewWeeklyChart");
+  const payload = document.getElementById("overviewWeeklyData");
+  if (!raw || !payload || !window.Chart) return;
+  const d = JSON.parse(payload.textContent);
+  const ctx = raw.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 0, 170);
+  grad.addColorStop(0, "rgba(37, 99, 235, 0.22)");
+  grad.addColorStop(1, "rgba(37, 99, 235, 0.0)");
+  new Chart(raw, {
+    type: "line",
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: "Tasks completed",
+        data: d.counts,
+        borderColor: "#2563eb",
+        backgroundColor: grad,
+        fill: true,
+        tension: 0.35,
+        borderWidth: 2.5,
+        pointRadius: 3.5,
+        pointBackgroundColor: "#06b6d4",
+        pointBorderColor: "#ffffff",
+        pointBorderWidth: 1.5,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#0f172a",
+          titleColor: "#f8fafc",
+          bodyColor: "#cbd5e1",
+          padding: 10,
+          cornerRadius: 8,
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, border: { display: false }, ticks: { color: "#64748b", font: { size: 11 } } },
+        y: { beginAtZero: true, ticks: { precision: 0, color: "#64748b", font: { size: 11 } }, grid: { color: "#e2e8f0" }, border: { display: false } },
+      },
+    },
+  });
+});
+</script>
 {% endblock %}

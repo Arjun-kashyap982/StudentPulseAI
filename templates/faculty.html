@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Faculty Command Center — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Faculty Command Center{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">FACULTY COMMAND CENTER</span>
+    <h1>Cohort analytics &amp; student mentoring</h1>
+    <p>Monitor cohort readiness, detect skill gaps across classes, prioritize students needing support, and export reports.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-primary" href="{{ url_for('main.faculty_export_cohort') }}">Download Cohort CSV &darr;</a>
+  </div>
+</section>
+
+<section class="kpi-strip" style="margin-top:0;margin-bottom:26px;">
+  <div class="kpi-cell">
+    <span class="eyebrow">TOTAL STUDENTS</span>
+    <strong class="tabular">{{ cohort.total_students }}</strong>
+    <small>Registered student accounts</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">AVG READINESS</span>
+    <strong class="tabular">{{ cohort.avg_readiness }}%</strong>
+    <small>Across declared pathways</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">REQUIRING SUPPORT</span>
+    <strong class="tabular" style="color:{{ 'var(--rose)' if cohort.support_count else 'var(--emerald)' }}">{{ cohort.support_count }}</strong>
+    <small>Overdue tasks, low readiness or stale skills</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">PORTFOLIO PROJECTS</span>
+    <strong class="tabular">{{ cohort.total_projects }}</strong>
+    <small>Total student builds</small>
+  </div>
+</section>
+
+<!-- Cohort Analytics Charts -->
+<section class="chart-grid" style="margin-bottom:28px;">
+  <article class="card chart-card">
+    <div class="card-top">
+      <div><span class="eyebrow">CLASS-WISE ANALYTICS</span><h2>Readiness distribution</h2></div>
+    </div>
+    <div class="chart-wrap"><canvas id="cohortReadinessChart" aria-label="Cohort readiness distribution"></canvas></div>
+  </article>
+
+  <article class="card chart-card">
+    <div class="card-top">
+      <div><span class="eyebrow">COHORT SKILL GAPS</span><h2>Most common missing skills</h2></div>
+    </div>
+    {% if cohort.top_gaps %}
+      <div class="chart-wrap"><canvas id="cohortGapsChart" aria-label="Top missing skills across students"></canvas></div>
+    {% else %}
+      <div class="empty-state"><p>No missing role skills detected yet.</p></div>
+    {% endif %}
+  </article>
+
+  {% if cohort.role_distribution %}
+  <article class="card chart-card">
+    <div class="card-top">
+      <div><span class="eyebrow">PATHWAY BREAKDOWN</span><h2>Target career distribution</h2></div>
+    </div>
+    <div class="chart-wrap"><canvas id="cohortRolesChart" aria-label="Student target career distribution"></canvas></div>
+  </article>
+  {% endif %}
+
+  {% if cohort.assessment_trends %}
+  <article class="card chart-card">
+    <div class="card-top">
+      <div><span class="eyebrow">ASSESSMENT TRENDS</span><h2>Monthly cohort assessment average</h2></div>
+    </div>
+    <div class="chart-wrap"><canvas id="cohortTrendsChart" aria-label="Monthly cohort assessment average"></canvas></div>
+  </article>
+  {% endif %}
+</section>
+
+<!-- Students Requiring Support -->
+{% if cohort.support_queue %}
+<section class="section-block" style="margin-bottom:28px;">
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">INTERVENTION QUEUE</span>
+      <h2>Students requiring support</h2>
+    </div>
+    <span class="badge badge-rose">{{ cohort.support_count }} flagged</span>
+  </div>
+  <div class="intervention-list">
+    {% for s in cohort.support_queue[:6] %}
+    <div class="intervention-row severity-high">
+      <div>
+        <strong>{{ s.name }} <small class="muted" style="font-weight:400;">· {{ s.career_goal or 'Undeclared' }} · {{ s.readiness }}% readiness</small></strong>
+        <p>{{ s.support_reasons|join(' · ') }}</p>
+      </div>
+      <a class="button button-small button-secondary" href="{{ url_for('main.faculty_student_report', student_id=s.id) }}">Review &amp; mentor &rarr;</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Student Directory -->
+<section class="section-block">
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">STUDENT DIRECTORY</span>
+      <h2>All students</h2>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+      <div class="filter-pills" role="group" aria-label="Filter student status">
+        <button class="filter-pill is-active" type="button" data-filter-target="#studentDirectoryBody" data-filter-value="all">All ({{ cohort.students|length }})</button>
+        <button class="filter-pill" type="button" data-filter-target="#studentDirectoryBody" data-filter-value="support">Needs Support ({{ cohort.support_count }})</button>
+      </div>
+      <input type="search" data-list-search="#studentDirectoryBody" placeholder="Filter by student, role, or college…" aria-label="Filter student directory" style="max-width:260px;">
+    </div>
+  </div>
+
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Target Role</th>
+          <th>Readiness</th>
+          <th>Assessment Avg</th>
+          <th>Projects</th>
+          <th>Overdue</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="studentDirectoryBody">
+        {% for s in cohort.students %}
+        <tr data-search-text="{{ (s.name ~ ' ' ~ s.email ~ ' ' ~ (s.career_goal or '') ~ ' ' ~ s.college)|lower }}" data-filter-tags="all{% if s.needs_support %},support{% endif %}">
+          <td>
+            <strong>{{ s.name }}</strong>
+            <div class="muted" style="font-size:12px;">{{ s.email }}{% if s.degree %} · {{ s.degree }}{% endif %}</div>
+          </td>
+          <td>{{ s.career_goal or 'Undeclared' }}</td>
+          <td class="tabular"><strong>{{ s.readiness }}%</strong></td>
+          <td class="tabular">{% if s.assessment_avg is not none %}{{ s.assessment_avg }}% ({{ s.assessment_count }}){% else %}—{% endif %}</td>
+          <td class="tabular">{{ s.project_count }}</td>
+          <td class="tabular">{{ s.overdue_tasks }}</td>
+          <td>
+            {% if s.needs_support %}
+              <span class="badge badge-rose">Needs support</span>
+            {% else %}
+              <span class="badge badge-emerald">On track</span>
+            {% endif %}
+          </td>
+          <td style="text-align:right;">
+            <a class="button button-small button-secondary" href="{{ url_for('main.faculty_student_report', student_id=s.id) }}">Inspect</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="muted" style="text-align:center;padding:28px;">No student accounts registered yet.</td></tr>
+        {% endfor %}
+        <tr data-filter-empty hidden><td colspan="8" class="muted" style="text-align:center;padding:24px;">No students match the current filter.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script id="facultyChartData" type="application/json">{{ {
+  'bucketLabels': cohort.readiness_buckets.keys()|list,
+  'bucketCounts': cohort.readiness_buckets.values()|list,
+  'gapLabels': cohort.top_gaps|map(attribute='skill')|list,
+  'gapCounts': cohort.top_gaps|map(attribute='count')|list,
+  'trendLabels': cohort.assessment_trends|map(attribute='month')|list,
+  'trendScores': cohort.assessment_trends|map(attribute='avg_score')|list,
+  'roleLabels': cohort.role_distribution|map(attribute='role')|list,
+  'roleCounts': cohort.role_distribution|map(attribute='count')|list
+}|tojson }}</script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const el = document.getElementById("facultyChartData");
+  if (!el || !window.Chart) return;
+  const d = JSON.parse(el.textContent);
+  Chart.defaults.color = "#64748b";
+  const grid = { color: "#e2e8f0", drawBorder: false };
+
+  const rCtx = document.getElementById("cohortReadinessChart");
+  if (rCtx) {
+    new Chart(rCtx, {
+      type: "doughnut",
+      data: {
+        labels: d.bucketLabels,
+        datasets: [{ data: d.bucketCounts, backgroundColor: ["#ef4444", "#f59e0b", "#10b981"], borderWidth: 2, borderColor: "#ffffff" }],
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { legend: { position: "bottom" } } },
+    });
+  }
+
+  const gCtx = document.getElementById("cohortGapsChart");
+  if (gCtx && d.gapLabels.length) {
+    new Chart(gCtx, {
+      type: "bar",
+      data: {
+        labels: d.gapLabels,
+        datasets: [{ label: "Students missing skill", data: d.gapCounts, backgroundColor: "#2563eb", borderRadius: 6, maxBarThickness: 22 }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: "y",
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid }, y: { grid: { display: false } } },
+      },
+    });
+  }
+
+  const roleCtx = document.getElementById("cohortRolesChart");
+  if (roleCtx && d.roleLabels?.length) {
+    new Chart(roleCtx, {
+      type: "bar",
+      data: {
+        labels: d.roleLabels,
+        datasets: [{ label: "Students", data: d.roleCounts, backgroundColor: "#7c3aed", borderRadius: 6, maxBarThickness: 26 }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid }, x: { grid: { display: false } } },
+      },
+    });
+  }
+
+  const tCtx = document.getElementById("cohortTrendsChart");
+  if (tCtx && d.trendLabels.length) {
+    new Chart(tCtx, {
+      type: "line",
+      data: {
+        labels: d.trendLabels,
+        datasets: [{ label: "Cohort Assessment Avg (%)", data: d.trendScores, borderColor: "#2563eb", backgroundColor: "rgba(37, 99, 235, 0.1)", fill: true, tension: 0.3, borderWidth: 2.5 }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { min: 0, max: 100, grid }, x: { grid: { display: false } } },
+      },
+    });
+  }
+});
+</script>
+{% endblock %}

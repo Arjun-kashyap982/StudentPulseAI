@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ portfolio.profile.name }} — StudentPulse Portfolio{% endblock %}
+{% block public_content %}
+<div class="landing">
+  <nav class="public-nav">
+    <a class="brand" href="{{ url_for('main.landing') }}">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <span class="brand-copy">
+        <span>student<span class="brand-accent">pulse</span></span>
+        <small>PUBLIC PORTFOLIO</small>
+      </span>
+    </a>
+    <div class="public-nav-actions">
+      <a class="button button-secondary" href="{{ url_for('main.landing') }}">StudentPulse Home</a>
+    </div>
+  </nav>
+
+  <main class="wrap" style="padding-top:40px;padding-bottom:64px;">
+    <section class="profile-banner">
+      <div class="profile-banner-identity">
+        <div class="profile-avatar-xl">{{ portfolio.profile.name[:1]|upper }}</div>
+        <div class="profile-banner-meta">
+          <span class="eyebrow">VERIFIED STUDENT PORTFOLIO</span>
+          <h1 style="font-size:28px;margin:4px 0;">{{ portfolio.profile.name }}</h1>
+          <p>{{ portfolio.profile.portfolio_headline or portfolio.analysis.role or 'Student Developer' }}</p>
+          <p class="muted" style="font-size:13px;">
+            {{ portfolio.profile.degree }}{% if portfolio.profile.college %} · {{ portfolio.profile.college }}{% endif %}
+            {% if portfolio.profile.target_graduation %} · Class of {{ portfolio.profile.target_graduation }}{% endif %}
+          </p>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+        {% if portfolio.analysis.role %}<span class="badge badge-cyan">{{ portfolio.analysis.role }} · {{ portfolio.analysis.readiness }}% match</span>{% endif %}
+        {% if portfolio.profile.github_url %}<a class="button button-small button-secondary" href="{{ portfolio.profile.github_url }}" target="_blank" rel="noopener noreferrer">GitHub &nearr;</a>{% endif %}
+        {% if portfolio.profile.linkedin_url %}<a class="button button-small button-secondary" href="{{ portfolio.profile.linkedin_url }}" target="_blank" rel="noopener noreferrer">LinkedIn &nearr;</a>{% endif %}
+      </div>
+    </section>
+
+    {% if portfolio.profile.professional_summary %}
+    <section class="card" style="margin-bottom:24px;">
+      <span class="eyebrow">ABOUT</span>
+      <p style="margin-top:8px;color:var(--text-secondary);font-size:14.5px;">{{ portfolio.profile.professional_summary }}</p>
+    </section>
+    {% endif %}
+
+    <section style="margin-bottom:28px;">
+      <span class="eyebrow">RECORDED SKILLS</span>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+        {% for s in portfolio.skills %}
+          <span class="badge count-badge">{{ s.name }} · {{ s.level_label }}</span>
+        {% else %}
+          <p class="muted">No skills published.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section style="margin-bottom:28px;">
+      <div class="section-heading">
+        <div><span class="eyebrow">PORTFOLIO PROJECTS</span><h2>Featured work</h2></div>
+      </div>
+      <div class="project-gallery">
+        {% for project in portfolio.projects %}
+        <article class="card project-card">
+          <div class="project-card-body">
+            <span class="badge badge-emerald">{{ project.status }}</span>
+            <h3 style="font-size:18px;">{{ project.name }}</h3>
+            <p class="muted" style="font-size:13.5px;">{{ project.description }}</p>
+            {% if project.technologies %}
+              <div class="portfolio-tags">{% for t in project.technologies.split(',') if t.strip() %}<span>{{ t.strip() }}</span>{% endfor %}</div>
+            {% endif %}
+            <div class="project-card-links">
+              {% if project.link %}<a href="{{ project.link }}" target="_blank" rel="noopener noreferrer">Repository &nearr;</a>{% endif %}
+              {% if project.demo_link %}<a href="{{ project.demo_link }}" target="_blank" rel="noopener noreferrer">Live Demo &nearr;</a>{% endif %}
+            </div>
+          </div>
+        </article>
+        {% else %}
+          <p class="muted">No projects published yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% if portfolio.certifications %}
+    <section>
+      <div class="section-heading">
+        <div><span class="eyebrow">CREDENTIALS</span><h2>Certifications</h2></div>
+      </div>
+      <div class="certificate-gallery">
+        {% for cert in portfolio.certifications %}
+        <article class="card">
+          <strong>{{ cert.name }}</strong>
+          <p class="muted" style="font-size:13px;">{{ cert.issuer }} {% if cert.issue_date %}· {{ cert.issue_date }}{% endif %}</p>
+          {% if cert.link %}<a class="text-link" href="{{ cert.link }}" target="_blank" rel="noopener noreferrer" style="margin-top:6px;">Verify &nearr;</a>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}

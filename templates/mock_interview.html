@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}AI Mock Interview Studio — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Mock Interview Studio{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow" style="color:var(--violet);">AI INTERVIEW PRACTICE</span>
+    <h1>AI Mock Interview Studio</h1>
+    <p>Practice technical and role-aligned interview questions tailored to your target pathway, receive structured rubric scoring, and save sessions to SQLite.</p>
+  </div>
+  <div class="heading-actions">
+    <div class="score-chip">
+      <span>SESSIONS</span>
+      <strong id="mockSessionsCount">{{ sessions|length }}</strong>
+    </div>
+    <a class="button button-secondary" href="{{ url_for('main.ai_coach') }}">AI Career Coach &rarr;</a>
+  </div>
+</section>
+
+{% if not ai_configured %}
+<div class="ai-notice" role="status">AI is not configured yet. Add <code>AI_API_KEY</code> on the server to generate questions and evaluate answers.</div>
+{% endif %}
+
+<div class="assessment-layout">
+  <!-- Left: Interactive Interview Studio -->
+  <section class="card">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow" style="color:var(--violet);">{{ icon('sparkles', 12) }} LIVE PRACTICE SESSION</span>
+        <h2>{{ analysis.role or 'Software Developer' }} interview</h2>
+      </div>
+      <span class="source-tag">{{ analysis.readiness }}% readiness</span>
+    </div>
+
+    <div class="form-row" style="margin-bottom:16px;">
+      <label>Skill focus
+        <select id="mockSkillFocus">
+          <option value="">General {{ analysis.role or 'role' }} fundamentals</option>
+          {% for sk in skill_options %}
+            <option value="{{ sk }}">{{ sk }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Difficulty
+        <select id="mockDifficulty">
+          <option value="Beginner">Beginner</option>
+          <option value="Intermediate" selected>Intermediate</option>
+          <option value="Advanced">Advanced</option>
+        </select>
+      </label>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px;">
+      <button class="button button-ai" id="generateMockQuestion" type="button" {% if not ai_configured %}disabled{% endif %}>{{ icon('sparkles', 15) }} Generate question</button>
+      <span class="muted" id="mockQuestionStatus" role="status" style="font-size:13px;"></span>
+    </div>
+
+    <div id="mockQuestionBox" class="career-requirement" style="margin-bottom:18px;">
+      <span class="eyebrow">INTERVIEW PROMPT</span>
+      <p id="mockQuestionText" style="margin-top:6px;font-size:15px;font-weight:600;color:var(--text-primary);">
+        Click "Generate question" above to start a practice prompt calibrated to your skills.
+      </p>
+    </div>
+
+    <form id="mockEvaluateForm" class="form-stack">
+      <input type="hidden" id="mockCsrfToken" value="{{ csrf_token() }}">
+      <label>Your answer
+        <textarea id="mockAnswerInput" rows="5" maxlength="3000" placeholder="Write your explanation clearly, covering trade-offs, edge cases, and concrete examples…" required {% if not ai_configured %}disabled{% endif %}></textarea>
+      </label>
+      <label class="toggle-field">
+        <input type="checkbox" id="mockRecordAssessment" checked>
+        <span>
+          <strong>Also log score to Assessments</strong>
+          <small style="display:block;margin-top:2px;">Saves an Interview entry in your Assessment Log so it updates your score trends and Digital Twin.</small>
+        </span>
+      </label>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="button button-primary" id="submitMockEvaluation" type="submit" {% if not ai_configured %}disabled{% endif %}>Evaluate answer &rarr;</button>
+        <span class="muted" id="mockEvalStatus" role="status" style="font-size:13px;"></span>
+      </div>
+    </form>
+
+    <div id="mockEvalResult" class="ai-generated-insight" hidden style="margin-top:18px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span class="eyebrow" style="color:var(--violet);">EVALUATION SCORECARD</span>
+        <span class="badge badge-blue" id="mockScoreBadge" style="font-size:14px;"></span>
+      </div>
+      <div id="mockStrengths" style="margin-bottom:8px;"></div>
+      <div id="mockImprovements" style="margin-bottom:8px;"></div>
+      <div id="mockFeedback"></div>
+    </div>
+  </section>
+
+  <!-- Right: Saved Interview History -->
+  <aside class="card">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow">PERSISTED HISTORY</span>
+        <h2>Past mock interviews</h2>
+      </div>
+      <span class="count-badge" id="mockSavedCount">{{ sessions|length }} saved</span>
+    </div>
+    <div id="mockHistoryList" style="display:grid;gap:12px;">
+      {% for s in sessions %}
+      <article class="career-requirement">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div>
+            <span class="badge badge-blue">{{ s['difficulty'] }}</span>
+            {% if s['skill_focus'] %}<span class="count-badge">{{ s['skill_focus'] }}</span>{% endif %}
+            <strong style="display:block;margin-top:6px;font-size:14px;">{{ s['question'] }}</strong>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            {% if s['score'] is not none %}
+              <span class="badge {% if s['score'] >= 75 %}badge-emerald{% elif s['score'] >= 55 %}badge-amber{% else %}badge-rose{% endif %}">{{ s['score'] }}%</span>
+            {% endif %}
+            <form method="post" action="{{ url_for('main.delete_mock_interview', interview_id=s['id']) }}" data-confirm="Delete this mock interview session?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="icon-button" type="submit" aria-label="Delete session">×</button>
+            </form>
+          </div>
+        </div>
+        {% if s['ai_feedback'] %}
+          <details class="record-edit">
+            <summary>View answer &amp; feedback</summary>
+            <div class="record-edit-form" style="font-size:13px;">
+              <p><strong>Your answer:</strong> {{ s['student_answer'] }}</p>
+              <p style="margin-top:8px;white-space:pre-line;"><strong>Feedback:</strong> {{ s['ai_feedback'] }}</p>
+            </div>
+          </details>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    <div class="empty-state" id="mockHistoryEmpty" {% if sessions %}hidden{% endif %}>
+      <strong>No mock interviews recorded yet</strong>
+      <p>Generate a question on the left, submit your response, and your AI evaluation and score will be saved here.</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const genBtn = document.getElementById("generateMockQuestion");
+  const evalForm = document.getElementById("mockEvaluateForm");
+  const csrf = document.getElementById("mockCsrfToken")?.value || "";
+  const skillEl = document.getElementById("mockSkillFocus");
+  const diffEl = document.getElementById("mockDifficulty");
+  const qStatus = document.getElementById("mockQuestionStatus");
+  const qText = document.getElementById("mockQuestionText");
+  const answerEl = document.getElementById("mockAnswerInput");
+  const evalStatus = document.getElementById("mockEvalStatus");
+  const evalBox = document.getElementById("mockEvalResult");
+  const evalBtn = document.getElementById("submitMockEvaluation");
+  let activeQuestion = "";
+
+  genBtn?.addEventListener("click", async () => {
+    genBtn.disabled = true;
+    if (qStatus) qStatus.textContent = "Generating role-aligned question…";
+    try {
+      const res = await fetch("/api/ai/mock-interview/question", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({ skill_focus: skillEl.value, difficulty: diffEl.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to generate question.");
+      activeQuestion = data.question;
+      qText.textContent = data.question;
+      if (qStatus) qStatus.textContent = `${data.role} · ${data.difficulty}`;
+      evalBox.hidden = true;
+    } catch (err) {
+      if (qStatus) qStatus.textContent = err.message;
+    } finally {
+      genBtn.disabled = false;
+    }
+  });
+
+  evalForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!activeQuestion) {
+      if (evalStatus) evalStatus.textContent = "Generate an interview question first.";
+      return;
+    }
+    const answer = answerEl.value.trim();
+    if (!answer) return;
+    evalBtn.disabled = true;
+    if (evalStatus) evalStatus.textContent = "Evaluating your response…";
+    try {
+      const res = await fetch("/api/ai/mock-interview/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({
+          question: activeQuestion,
+          answer,
+          skill_focus: skillEl.value,
+          difficulty: diffEl.value,
+          record_assessment: document.getElementById("mockRecordAssessment")?.checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not evaluate answer.");
+      document.getElementById("mockScoreBadge").textContent = `Score: ${data.score}%`;
+      const renderLabeledText = (id, label, value) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (!value) { el.replaceChildren(); return; }
+        const strong = document.createElement("strong");
+        strong.textContent = label + ":";
+        el.replaceChildren(strong, document.createTextNode(" " + value));
+      };
+      renderLabeledText("mockStrengths", "Strengths", data.strengths);
+      renderLabeledText("mockImprovements", "Improvements", data.improvements);
+      document.getElementById("mockFeedback").textContent = data.feedback;
+      evalBox.hidden = false;
+
+      const historyList = document.getElementById("mockHistoryList");
+      const historyEmpty = document.getElementById("mockHistoryEmpty");
+      const sessionsCountEl = document.getElementById("mockSessionsCount");
+      const savedCountEl = document.getElementById("mockSavedCount");
+      if (historyList && data.id) {
+        if (historyEmpty) historyEmpty.hidden = true;
+        const card = document.createElement("article");
+        card.className = "career-requirement";
+
+        const topRow = document.createElement("div");
+        topRow.style.cssText = "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;";
+
+        const left = document.createElement("div");
+        const diffBadge = document.createElement("span");
+        diffBadge.className = "badge badge-blue";
+        diffBadge.textContent = diffEl.value;
+        left.appendChild(diffBadge);
+        if (skillEl.value) {
+          const skillBadge = document.createElement("span");
+          skillBadge.className = "count-badge";
+          skillBadge.style.marginLeft = "6px";
+          skillBadge.textContent = skillEl.value;
+          left.appendChild(skillBadge);
+        }
+        const qStrong = document.createElement("strong");
+        qStrong.style.cssText = "display:block;margin-top:6px;font-size:14px;";
+        qStrong.textContent = activeQuestion;
+        left.appendChild(qStrong);
+
+        const right = document.createElement("div");
+        right.style.cssText = "display:flex;align-items:center;gap:8px;";
+        const scoreBadge = document.createElement("span");
+        scoreBadge.className = `badge ${data.score >= 75 ? "badge-emerald" : (data.score >= 55 ? "badge-amber" : "badge-rose")}`;
+        scoreBadge.textContent = `${data.score}%`;
+        right.appendChild(scoreBadge);
+
+        const delForm = document.createElement("form");
+        delForm.method = "post";
+        delForm.action = `/mock-interview/${data.id}/delete`;
+        delForm.dataset.confirm = "Delete this mock interview session?";
+        const csrfInput = document.createElement("input");
+        csrfInput.type = "hidden";
+        csrfInput.name = "csrf_token";
+        csrfInput.value = csrf;
+        const delBtn = document.createElement("button");
+        delBtn.className = "icon-button";
+        delBtn.type = "submit";
+        delBtn.setAttribute("aria-label", "Delete session");
+        delBtn.textContent = "×";
+        delForm.append(csrfInput, delBtn);
+        right.appendChild(delForm);
+
+        topRow.append(left, right);
+        card.appendChild(topRow);
+
+        const details = document.createElement("details");
+        details.className = "record-edit";
+        const summary = document.createElement("summary");
+        summary.textContent = "View answer & feedback";
+        const body = document.createElement("div");
+        body.className = "record-edit-form";
+        body.style.fontSize = "13px";
+        const ansP = document.createElement("p");
+        const ansLabel = document.createElement("strong");
+        ansLabel.textContent = "Your answer:";
+        ansP.append(ansLabel, document.createTextNode(" " + answer));
+        const fbP = document.createElement("p");
+        fbP.style.cssText = "margin-top:8px;white-space:pre-line;";
+        const fbLabel = document.createElement("strong");
+        fbLabel.textContent = "Feedback:";
+        const combined = [
+          data.strengths ? `Strengths: ${data.strengths}` : "",
+          data.improvements ? `Improvements: ${data.improvements}` : "",
+          data.feedback || "",
+        ].filter(Boolean).join("\n");
+        fbP.append(fbLabel, document.createTextNode(" " + combined));
+        body.append(ansP, fbP);
+        details.append(summary, body);
+        card.appendChild(details);
+
+        historyList.prepend(card);
+        const nextCount = historyList.querySelectorAll("article.career-requirement").length;
+        if (sessionsCountEl) sessionsCountEl.textContent = String(nextCount);
+        if (savedCountEl) savedCountEl.textContent = `${nextCount} saved`;
+      }
+
+      if (evalStatus) evalStatus.textContent = data.recorded_assessment ? "Saved to interview history and Assessments." : "Saved to interview history.";
+    } catch (err) {
+      if (evalStatus) evalStatus.textContent = err.message;
+    } finally {
+      evalBtn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

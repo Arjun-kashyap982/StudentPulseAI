@@ -1,28 +1,459 @@
 {% extends "base.html" %}
-{% block title %}Progress & Analytics — StudentPulse AI{% endblock %}{% block breadcrumb %}Progress & Analytics{% endblock %}
+{% block title %}Progress Intelligence — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Progress Intelligence{% endblock %}
 {% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endblock %}
 {% block content %}
-<section class="page-heading"><div><div class="eyebrow">YOUR GROWTH, VISUALIZED</div><h1>Progress & analytics</h1><p>Every metric below is calculated from the profile, skills, evidence, and tasks saved in your account.</p></div></section>
-<section class="metric-grid"><article class="card metric-card"><span class="eyebrow">CAREER READINESS</span><strong>{{ data.analysis.readiness }}<small>%</small></strong><span>{{ data.profile['career_goal'] or 'No career goal selected' }}</span></article><article class="card metric-card"><span class="eyebrow">TASK COMPLETION</span><strong>{{ data.task_progress }}<small>%</small></strong><span>{{ data.completed }} completed · {{ data.pending }} pending</span></article><article class="card metric-card"><span class="eyebrow">SKILLS RECORDED</span><strong>{{ data.skill_count }}</strong><span>Skill entries in your profile</span></article><article class="card metric-card"><span class="eyebrow">PORTFOLIO EVIDENCE</span><strong>{{ project_count + certificate_count }}</strong><span>{{ project_count }} projects · {{ certificate_count }} certificates</span></article></section>
-<section class="chart-grid"><article class="card chart-card"><div class="card-top"><div><span class="eyebrow">ROLE SKILL MATCH</span><h2>Skill readiness by area</h2></div></div>{% if data.analysis.skills %}<div class="chart-wrap"><canvas id="skillsChart" aria-label="Bar chart of role skill readiness"></canvas></div>{% else %}<div class="empty-state"><p>Select a career goal and record skills to view a chart.</p></div>{% endif %}</article><article class="card chart-card"><div class="card-top"><div><span class="eyebrow">PLAN MOMENTUM</span><h2>Completed vs pending</h2></div></div><div class="chart-wrap doughnut-wrap"><canvas id="tasksChart" aria-label="Doughnut chart of task progress"></canvas></div><div class="chart-legend"><span><i class="legend-complete"></i>Completed · {{ data.completed }}</span><span><i class="legend-pending"></i>Pending · {{ data.pending }}</span></div></article><article class="card chart-card"><div class="card-top"><div><span class="eyebrow">LAST 7 DAYS</span><h2>Weekly learning activity</h2></div></div><div class="chart-wrap"><canvas id="weeklyChart" aria-label="Bar chart of growth tasks completed each day during the last seven days"></canvas></div></article></section>
-<section class="section-block"><div class="section-heading"><div><span class="eyebrow">TASK DETAILS</span><h2>Growth plan status</h2></div><a class="subtle-link" href="{{ url_for('main.growth_plan') }}">Open growth plan ↗</a></div><div class="card"><div class="analysis-list">{% for task in data.tasks %}<div class="analysis-row"><div class="analysis-main"><div class="analysis-title"><strong>{{ task.title }}</strong><span class="skill-status {{ 'strong' if task.completed else 'developing' }}">{{ 'Completed' if task.completed else 'Pending' }}</span></div><p>{{ task.description or 'No description provided.' }}</p><div class="comparison"><span>{{ task.skill_name or 'General growth' }}</span><span>{{ task.estimated_minutes }} minutes · {{ task.priority }} priority</span></div></div></div>{% else %}<p class="muted">No growth tasks have been created yet.</p>{% endfor %}</div></div></section>
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">PROGRESS INTELLIGENCE CENTER</span>
+    <h1>Analytics, Digital Twin &amp; Diagnostics</h1>
+    <p>Interactive visualizations, confidence calibration, retention health, evidence relationships, and What-If career simulation.</p>
+  </div>
+  <div class="heading-actions">
+    <form class="analytics-period-form" method="get" data-auto-submit style="display:flex;align-items:center;gap:8px;">
+      <label for="analyticsPeriod" style="font-size:12px;color:var(--text-secondary);">Window</label>
+      <select id="analyticsPeriod" name="period" style="width:auto;min-width:120px;">
+        {% for value, label in data.period_options %}
+          <option value="{{ value }}" {% if data.period == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <a class="button button-secondary" href="{{ url_for('main.assessments') }}">Add assessment +</a>
+    <span class="badge badge-cyan">{{ data.analysis.role or 'No career goal' }}</span>
+  </div>
+</section>
+
+<!-- Top Summary Strip: Circular Gauge + Core KPIs -->
+<section class="analytics-overview-grid">
+  <article class="card readiness-overview-card">
+    <div>
+      <span class="eyebrow">DIGITAL TWIN · {{ data.digital_twin.tier|upper }}</span>
+      <h2 style="margin:4px 0 6px;">{{ data.analysis.role or 'Career pathway not selected' }}</h2>
+      <p class="muted" style="font-size:13px;">{% if data.analysis.role %}Real-time readiness from your saved skill levels and pathway targets.{% else %}Choose a role to unlock readiness scoring.{% endif %}</p>
+      <a class="subtle-link" href="{{ url_for('main.gap_analysis') }}" style="margin-top:8px;">See Skill Gap Map &rarr;</a>
+    </div>
+    <div class="gauge-ring" style="width:118px;height:118px;--progress:{{ data.analysis.readiness }}%" role="img" aria-label="Career readiness {{ data.analysis.readiness }} percent">
+      <div class="gauge-ring-inner">
+        <strong style="font-size:26px;">{{ data.analysis.readiness }}<small>%</small></strong>
+        <span>Readiness</span>
+      </div>
+    </div>
+  </article>
+
+  <article class="card analytics-stat-card">
+    <span class="eyebrow">ASSESSMENT AVG</span>
+    <strong>{% if data.assessment_average is not none %}{{ data.assessment_average }}%{% else %}—{% endif %}</strong>
+    <span class="muted" style="font-size:12.5px;">{% if data.assessment_average is not none %}{{ data.assessment_count }} results ({{ data.period_label }}){% else %}No results in window{% endif %}</span>
+    <a href="{{ url_for('main.assessments') }}">Manage assessments &rarr;</a>
+  </article>
+
+  <article class="card analytics-stat-card">
+    <span class="eyebrow">EVIDENCE COVERAGE</span>
+    <strong>{% if data.evidence_map.total %}{{ data.evidence_map.coverage_percent }}%{% else %}—{% endif %}</strong>
+    <span class="muted" style="font-size:12.5px;">{% if data.evidence_map.total %}{{ data.evidence_map.covered }} of {{ data.evidence_map.total }} skills linked{% else %}Select a career goal{% endif %}</span>
+    <a href="{{ url_for('main.projects') }}">Link projects &rarr;</a>
+  </article>
+
+  <article class="card analytics-stat-card">
+    <span class="eyebrow">WEEKLY GOAL</span>
+    <strong>{{ data.weekly_progress }}%</strong>
+    <span class="muted" style="font-size:12.5px;">{{ data.weekly_completed }} / {{ data.weekly_goal }} tasks (7d)</span>
+    <a href="{{ url_for('main.growth_plan') }}">Open growth plan &rarr;</a>
+  </article>
+</section>
+
+<!-- Tabs -->
+<nav class="analytics-tabs" role="tablist" aria-label="Analytics views">
+  <button class="analytics-tab is-active" id="analytics-tab-overview" type="button" role="tab" aria-selected="true" aria-controls="analytics-panel-overview" data-analytics-tab="overview">Overview <span>01</span></button>
+  <button class="analytics-tab" id="analytics-tab-skills" type="button" role="tab" aria-selected="false" aria-controls="analytics-panel-skills" tabindex="-1" data-analytics-tab="skills">Skills &amp; Simulator <span>02</span></button>
+  <button class="analytics-tab" id="analytics-tab-assessments" type="button" role="tab" aria-selected="false" aria-controls="analytics-panel-assessments" tabindex="-1" data-analytics-tab="assessments">Assessments &amp; Calibration <span>03</span></button>
+  <button class="analytics-tab" id="analytics-tab-activity" type="button" role="tab" aria-selected="false" aria-controls="analytics-panel-activity" tabindex="-1" data-analytics-tab="activity">Activity &amp; Evidence <span>04</span></button>
+</nav>
+
+<!-- TAB 1: OVERVIEW (Digital Twin, Interventions, Breakdown, AI Insight) -->
+<section class="analytics-panel" id="analytics-panel-overview" role="tabpanel" aria-labelledby="analytics-tab-overview" data-analytics-panel="overview">
+  <div class="chart-grid">
+    <article class="card">
+      <div class="card-top">
+        <div><span class="eyebrow">STUDENT DIGITAL TWIN</span><h2>Multi-dimensional profile</h2></div>
+        <span class="badge badge-cyan">{{ data.digital_twin.tier }}</span>
+      </div>
+      <p class="muted" style="font-size:13px;">Live representation of your skills, evidence coverage, learning momentum, retention health, and assessment mastery.</p>
+      <div class="twin-pillars">
+        {% for dim in data.digital_twin.dimensions %}
+        <div class="twin-pillar">
+          <span class="eyebrow">{{ dim.label }}</span>
+          <strong class="tabular">{{ dim.value }}%</strong>
+        </div>
+        {% endfor %}
+      </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:12.5px;">
+        <span>Calibration: <strong>{{ data.digital_twin.calibration_status }}</strong></span>
+        <span>Retention health: <strong>{{ data.digital_twin.retention_health }}%</strong></span>
+      </div>
+    </article>
+
+    <article class="card chart-card">
+      <div class="card-top">
+        <div><span class="eyebrow">CAREER READINESS BREAKDOWN</span><h2>Signals supporting your path</h2></div>
+      </div>
+      <div class="chart-wrap"><canvas id="careerBreakdownChart" aria-label="Radar chart of career readiness breakdown"></canvas></div>
+      <p class="chart-footnote">Categories without recorded data remain empty until you log related evidence.</p>
+    </article>
+
+    <article class="card">
+      <div class="card-top">
+        <div><span class="eyebrow">SMART INTERVENTION ENGINE</span><h2>Prioritized diagnostics</h2></div>
+        <span class="badge badge-amber">{{ data.interventions|length }} active</span>
+      </div>
+      {% if data.interventions %}
+        <div class="intervention-list">
+          {% for item in data.interventions %}
+          <div class="intervention-row severity-{{ item.severity }}">
+            <div>
+              <strong>{{ item.title }}</strong>
+              <p>{{ item.reason }}</p>
+            </div>
+            <a class="subtle-link" href="{{ url_for(item.action_endpoint) }}">{{ item.action_label }} &rarr;</a>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No active interventions triggered. Keep maintaining your streak and evidence coverage.</p>
+      {% endif %}
+    </article>
+
+    <article class="card">
+      <div class="card-top">
+        <div><span class="eyebrow">OPTIONAL AI ANALYSIS</span><h2>Explain these signals</h2></div>
+        <span class="source-tag">AI Coach</span>
+      </div>
+      <p class="muted" style="font-size:13px;margin-bottom:14px;">Get a grounded explanation of your role alignment, assessment signals, and next best action. Account PII is excluded.</p>
+      {% if ai_configured %}
+        <button class="button button-ai" id="generateAnalyticsInsight" type="button">Generate insights &rarr;</button>
+      {% else %}
+        <a class="button button-ai" href="{{ url_for('main.ai_coach') }}">Set up AI Coach &rarr;</a>
+      {% endif %}
+      <div id="analyticsAiSkeleton" hidden style="margin-top:14px;">
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line short"></div>
+      </div>
+      <p class="muted" id="analyticsAiStatus" role="status" style="margin-top:10px;font-size:12.5px;"></p>
+      <div class="ai-generated-insight" id="analyticsAiResult" aria-live="polite" hidden></div>
+    </article>
+  </div>
+</section>
+
+<!-- TAB 2: SKILLS & WHAT-IF SIMULATOR -->
+<section class="analytics-panel" id="analytics-panel-skills" role="tabpanel" aria-labelledby="analytics-tab-skills" data-analytics-panel="skills" hidden>
+  <div class="chart-grid">
+    <article class="card chart-card">
+      <div class="card-top"><div><span class="eyebrow">SKILL PROFICIENCY RADAR</span><h2>Role skill radar</h2></div></div>
+      {% if data.skill_metrics %}
+        <div class="chart-wrap"><canvas id="skillRadarChart" aria-label="Radar chart of role skill alignment"></canvas></div>
+      {% else %}
+        <div class="empty-state"><strong>No skill profile yet</strong><p>Choose a role and record skills to build this chart.</p><a class="text-link" href="{{ url_for('main.career') }}">Choose a career goal &rarr;</a></div>
+      {% endif %}
+    </article>
+
+    <article class="card chart-card">
+      <div class="card-top"><div><span class="eyebrow">SKILL DISTRIBUTION</span><h2>Status breakdown</h2></div></div>
+      {% if data.skill_metrics %}
+        <div class="chart-wrap doughnut-wrap"><canvas id="skillDistributionChart" aria-label="Skill distribution across Strong, Developing, and Missing"></canvas></div>
+        <p class="chart-footnote">{{ data.skill_distribution.Strong }} Strong · {{ data.skill_distribution.Developing }} Developing · {{ data.skill_distribution.Missing }} Missing</p>
+      {% else %}
+        <div class="empty-state"><p>Record skills or select a role to see distribution.</p></div>
+      {% endif %}
+    </article>
+
+    <article class="card chart-card">
+      <div class="card-top"><div><span class="eyebrow">ROLE ALIGNMENT</span><h2>Proficiency vs target</h2></div></div>
+      {% if data.skill_metrics %}
+        <div class="chart-wrap"><canvas id="skillBarsChart" aria-label="Horizontal bars showing alignment for each role skill"></canvas></div>
+      {% else %}
+        <div class="empty-state"><p>Record skill levels to compare against target proficiency.</p></div>
+      {% endif %}
+    </article>
+
+    <article class="card">
+      <div class="card-top">
+        <div><span class="eyebrow">SKILL RETENTION MONITOR</span><h2>Practice recency schedule</h2></div>
+        <a class="subtle-link" href="{{ url_for('main.skills') }}">Practice &rarr;</a>
+      </div>
+      {% if data.retention['items'] %}
+        <div style="display:grid;gap:8px;max-height:260px;overflow-y:auto;">
+          {% for item in data.retention['items'] %}
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;font-size:13.5px;">
+            <div>
+              <strong>{{ item.name }}</strong>
+              <small class="muted" style="display:block;">{{ item.next_review }}</small>
+            </div>
+            <span class="badge {% if item.status in ['Fresh', 'Active'] %}badge-emerald{% elif item.status in ['Review Due', 'At Risk'] %}badge-amber{% else %}count-badge{% endif %}">{{ item.status }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No skills tracked yet. Add skills to monitor retention.</p>
+      {% endif %}
+    </article>
+
+    <!-- What-If Career Simulator -->
+    <article class="card chart-span-two">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:14px;">
+        <div>
+          <span class="eyebrow">WHAT-IF CAREER SIMULATOR</span>
+          <h2 style="margin-top:4px;">Explore hypothetical skill &amp; role scenarios</h2>
+          <p class="muted" style="font-size:13px;margin-top:4px;">Adjust sliders to test how improving skills affects readiness without modifying your saved profile.</p>
+          <div class="simulation-label">SIM · Hypothetical only · never saved to your real profile</div>
+        </div>
+        {% if data.analysis.role %}
+        <button class="button button-small button-secondary" id="resetSimulator" type="button">Reset to actual</button>
+        {% endif %}
+      </div>
+
+      {% if data.analysis.role and data.analysis.skills %}
+      <div class="simulator-body">
+        <div class="simulator-controls">
+          {% for item in data.analysis.skills %}
+          <label class="simulator-skill">
+            <span><strong>{{ item.name }}</strong><output data-sim-output>{{ item.score|round(0)|int }}%</output></span>
+            <input type="range" min="0" max="100" step="1" value="{{ item.score|round(0)|int }}" data-initial="{{ item.score|round(0)|int }}" data-sim-skill aria-label="Simulated {{ item.name }} alignment">
+          </label>
+          {% endfor %}
+        </div>
+        <div style="display:grid;justify-items:center;gap:14px;">
+          <div class="gauge-ring" id="simulatedGauge" data-current="{{ data.analysis.readiness }}" style="--progress:{{ data.analysis.readiness }}%">
+            <div class="gauge-ring-inner">
+              <strong id="simulatedReadiness">{{ data.analysis.readiness }}%</strong>
+              <span>Simulated</span>
+            </div>
+          </div>
+          <div style="text-align:center;font-size:13px;">
+            <div>Actual saved: <strong>{{ data.analysis.readiness }}%</strong></div>
+            <div>What-if estimate: <strong id="simulatedDelta">{{ data.analysis.readiness }}% · no change</strong></div>
+          </div>
+        </div>
+      </div>
+
+      {% if career_matches %}
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+        <span class="eyebrow">CROSS-PATHWAY READINESS COMPARISON</span>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px;">
+          {% for cm in career_matches %}
+          <div style="padding:10px 12px;background:var(--bg-elevated);border:1px solid {{ 'var(--accent-border)' if cm.selected else 'var(--border)' }};border-radius:var(--radius-sm);">
+            <div style="display:flex;justify-content:space-between;font-size:13px;">
+              <strong>{{ cm.name }}</strong>
+              <span class="tabular" style="color:var(--accent);font-weight:700;">{{ cm.match }}%</span>
+            </div>
+            <small class="muted">{{ cm.matched_skills }}/{{ cm.required_skills }} skills</small>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="empty-state" style="margin-top:16px;">
+        <strong>Choose a career path to start a simulation</strong>
+        <p>Sliders use your selected role's skill list and never overwrite real data.</p>
+        <a class="text-link" href="{{ url_for('main.career') }}">Choose a career goal &rarr;</a>
+      </div>
+      {% endif %}
+    </article>
+  </div>
+</section>
+
+<!-- TAB 3: ASSESSMENTS & CALIBRATION -->
+<section class="analytics-panel" id="analytics-panel-assessments" role="tabpanel" aria-labelledby="analytics-tab-assessments" data-analytics-panel="assessments" hidden>
+  <div class="chart-grid">
+    <article class="card chart-span-two">
+      <div class="card-top">
+        <div><span class="eyebrow">ASSESSMENT PROGRESSION</span><h2>Monthly assessment trend</h2></div>
+        <a class="subtle-link" href="{{ url_for('main.assessments') }}">Manage assessments &rarr;</a>
+      </div>
+      {% if data.assessment_count %}
+        <div class="chart-wrap trend-chart-wrap"><canvas id="monthlyAssessmentChart" aria-label="Line chart of monthly assessment scores"></canvas></div>
+        <p class="chart-footnote">Months with no recorded assessments remain blank.</p>
+      {% else %}
+        <div class="empty-state">
+          <strong>Assessment history starts with your first result</strong>
+          <p>Log quiz, coding test, or mock interview scores to visualize improvement over time.</p>
+          <a class="button button-small button-secondary" href="{{ url_for('main.assessments') }}">Record an assessment &rarr;</a>
+        </div>
+      {% endif %}
+    </article>
+
+    <article class="card chart-card">
+      <div class="card-top">
+        <div><span class="eyebrow">CONFIDENCE VS ACTUAL ABILITY</span><h2>Calibration comparison</h2></div>
+        <span class="badge {% if data.calibration.status == 'Well-Calibrated' %}badge-emerald{% elif data.calibration.has_data %}badge-amber{% else %}count-badge{% endif %}">{{ data.calibration.status }}</span>
+      </div>
+      {% if data.assessment_count %}
+        <div class="chart-wrap"><canvas id="assessmentComparisonChart" aria-label="Grouped bar chart comparing score and self-reported confidence"></canvas></div>
+        <p class="chart-footnote">{{ data.calibration.summary }}</p>
+      {% else %}
+        <div class="empty-state"><strong>No scores to compare</strong><p>Record both score and confidence on an assessment.</p></div>
+      {% endif %}
+    </article>
+
+    <article class="card">
+      <div class="card-top">
+        <div><span class="eyebrow">FIRST VS LATEST</span><h2>Skill &amp; category trends</h2></div>
+      </div>
+      {% if data.assessment_change %}
+        <div style="padding:12px 14px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-md);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <span class="eyebrow">{{ data.assessment_change.category }}</span>
+            <div><strong>{{ data.assessment_change.initial_score }}% &rarr; {{ data.assessment_change.recent_score }}%</strong></div>
+          </div>
+          <span class="badge {% if data.assessment_change.change >= 0 %}badge-emerald{% else %}badge-rose{% endif %}">{{ '%+d'|format(data.assessment_change.change) }} pts</span>
+        </div>
+      {% endif %}
+      {% if data.skill_trends %}
+        <div style="display:grid;gap:8px;">
+          {% for trend in data.skill_trends %}
+          <div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;font-size:13.5px;">
+            <span><strong>{{ trend.skill }}</strong> ({{ trend.initial_score }}% &rarr; {{ trend.recent_score }}%)</span>
+            <strong style="color:{{ 'var(--emerald)' if trend.change >= 0 else 'var(--rose)' }}">{{ '%+d'|format(trend.change) }} pts</strong>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted" style="font-size:13px;">Log at least two assessments for the same focused skill to track improvement trends.</p>
+      {% endif %}
+    </article>
+  </div>
+</section>
+
+<!-- TAB 4: ACTIVITY, EVIDENCE GRAPH & TIMELINE -->
+<section class="analytics-panel" id="analytics-panel-activity" role="tabpanel" aria-labelledby="analytics-tab-activity" data-analytics-panel="activity" hidden>
+  <div class="chart-grid">
+    <article class="card chart-card">
+      <div class="card-top"><div><span class="eyebrow">WEEKLY ACTIVITY</span><h2>Weekly learning activity</h2></div></div>
+      {% if data.recorded_activity|sum(attribute='count') %}
+        <div class="chart-wrap"><canvas id="weeklyActivityChart" aria-label="Area chart of daily account activity"></canvas></div>
+        <p class="chart-footnote">Tracks saved skill, task, assessment, and portfolio actions over the last 7 days.</p>
+      {% else %}
+        <div class="empty-state"><strong>No saved activity in the last week</strong><p>Update a skill, task, or project to populate this chart.</p></div>
+      {% endif %}
+    </article>
+
+    <article class="card chart-card">
+      <div class="card-top"><div><span class="eyebrow">GROWTH PLAN</span><h2>Growth plan status</h2></div></div>
+      {% if data.completed + data.pending %}
+        <div class="chart-wrap doughnut-wrap"><canvas id="taskStatusChart" aria-label="Doughnut chart of completed vs open tasks"></canvas></div>
+        <p class="chart-footnote">{{ data.completed }} completed · {{ data.pending }} open</p>
+      {% else %}
+        <div class="empty-state"><strong>No growth tasks yet</strong><p>Choose a career goal to create a starter plan.</p></div>
+      {% endif %}
+    </article>
+
+    <article class="card chart-card">
+      <div class="card-top"><div><span class="eyebrow">WEEKLY TARGET</span><h2>Goal completion</h2></div><a class="subtle-link" href="{{ url_for('main.profile') }}">Edit goal &rarr;</a></div>
+      <div class="chart-wrap"><canvas id="goalCompletionChart" aria-label="Weekly goal completion bar chart"></canvas></div>
+      <p class="chart-footnote">{{ data.weekly_completed }} tasks completed vs {{ data.weekly_goal }} target.</p>
+    </article>
+
+    <article class="card">
+      <div class="card-top"><div><span class="eyebrow">CONSISTENCY HEATMAP</span><h2>{{ data.period_days }}-day activity map</h2></div></div>
+      <div class="activity-heatmap" role="img" aria-label="Daily activity heatmap">
+        {% for day in data.activity_heatmap %}
+          <span class="heatmap-cell" data-intensity="{{ day.intensity }}" title="{{ day.label }}: {{ day.count }} actions"></span>
+        {% endfor %}
+      </div>
+      <div class="heatmap-legend"><span>Less</span><i data-intensity="0"></i><i data-intensity="1"></i><i data-intensity="2"></i><i data-intensity="3"></i><i data-intensity="4"></i><span>More</span></div>
+    </article>
+
+    <!-- Evidence Relationship Graph -->
+    <article class="card chart-span-two" id="evidenceRelationshipCard">
+      <div class="card-top">
+        <div><span class="eyebrow">EVIDENCE RELATIONSHIP GRAPH</span><h2>Skills connected to projects, certifications &amp; assessments</h2></div>
+        <span class="count-badge">{{ data.evidence_graph.links|length }} links</span>
+      </div>
+      {% if data.evidence_graph.skills %}
+        <div class="evidence-graph-grid">
+          <div>
+            <span class="eyebrow" style="margin-bottom:8px;">SKILLS (CLICK TO FILTER CONNECTIONS)</span>
+            <div style="display:grid;gap:8px;">
+              {% for sk in data.evidence_graph.skills %}
+              <button type="button" class="evidence-node-pill" data-evidence-skill="{{ sk.name }}">
+                <span><strong>{{ sk.name }}</strong> <small class="muted">({{ sk.status }})</small></span>
+                <span class="count-badge">{{ sk.link_count }} evidence</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+          <div>
+            <span class="eyebrow" style="margin-bottom:8px;">CONNECTED ARTIFACTS</span>
+            <div id="evidenceArtifactList" style="display:grid;gap:8px;">
+              {% for art in data.evidence_graph.artifacts %}
+              <div class="evidence-node-pill" data-evidence-artifact="{{ art.id }}" style="cursor:default;">
+                <span><span class="badge badge-cyan" style="margin-right:6px;">{{ art.type }}</span><strong>{{ art.label }}</strong></span>
+                <small class="muted">{{ art.meta }}</small>
+              </div>
+              {% else %}
+              <p class="muted">Add projects, certifications, or skill-focused assessments to build your evidence graph.</p>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <p class="muted">Add skills and portfolio evidence to visualize connections.</p>
+      {% endif %}
+    </article>
+
+    <!-- Career Journey & Historical Progress Timeline -->
+    <article class="card chart-span-two" id="careerTimeline">
+      <div class="card-top">
+        <div><span class="eyebrow">STUDENT GROWTH TIMELINE</span><h2>Milestones &amp; historical progress</h2></div>
+        <div class="filter-pills" role="group" aria-label="Filter timeline">
+          <button class="filter-pill is-active" type="button" data-filter-target="#timelineList" data-filter-value="all">All</button>
+          <button class="filter-pill" type="button" data-filter-target="#timelineList" data-filter-value="skill">Skills</button>
+          <button class="filter-pill" type="button" data-filter-target="#timelineList" data-filter-value="assessment">Assessments</button>
+          <button class="filter-pill" type="button" data-filter-target="#timelineList" data-filter-value="project">Projects</button>
+          <button class="filter-pill" type="button" data-filter-target="#timelineList" data-filter-value="certification">Credentials</button>
+          <button class="filter-pill" type="button" data-filter-target="#timelineList" data-filter-value="task">Tasks</button>
+        </div>
+      </div>
+      {% if data.journey_milestones %}
+        <ol class="career-timeline-list" id="timelineList">
+          {% for m in data.journey_milestones %}
+          <li data-search-text="{{ (m.title ~ ' ' ~ m.subtitle)|lower }}" data-filter-tags="all,{{ m.type|lower }}">
+            <span class="timeline-point"></span>
+            <div>
+              <span><strong>{{ m.title }}</strong> <small class="muted">· {{ m.subtitle }}</small></span>
+              <time>{{ m.date }}</time>
+            </div>
+          </li>
+          {% endfor %}
+        </ol>
+        <p class="muted" data-filter-empty hidden style="margin-top:10px;">No milestones match this category yet.</p>
+      {% else %}
+        <p class="muted">Your career milestones will appear here as you log skills, projects, certifications, and assessments.</p>
+      {% endif %}
+    </article>
+  </div>
+</section>
+
+<input type="hidden" id="analyticsCsrfToken" value="{{ csrf_token() }}">
+<script id="analyticsChartData" type="application/json">{{ {
+  'skillLabels': data.skill_metrics|map(attribute='name')|list,
+  'skillScores': data.skill_metrics|map(attribute='score')|list,
+  'skillDistribution': [data.skill_distribution.Strong, data.skill_distribution.Developing, data.skill_distribution.Missing],
+  'weeklyLabels': data.recorded_activity|map(attribute='label')|list,
+  'weeklyCounts': data.recorded_activity|map(attribute='count')|list,
+  'monthlyLabels': data.monthly_assessments|map(attribute='label')|list,
+  'monthlyScores': data.monthly_assessments|map(attribute='average')|list,
+  'monthlySeries': data.monthly_category_series,
+  'assessmentLabels': data.assessment_chart|map(attribute='title')|list,
+  'assessmentScores': data.assessment_chart|map(attribute='score')|list,
+  'assessmentConfidence': data.assessment_chart|map(attribute='confidence')|list,
+  'breakdownLabels': data.career_breakdown|map(attribute='label')|list,
+  'breakdownScores': data.career_breakdown|map(attribute='value')|list,
+  'completedTasks': data.completed,
+  'openTasks': data.pending,
+  'weeklyCompleted': data.weekly_completed,
+  'weeklyGoal': data.weekly_goal,
+  'evidenceLinks': data.evidence_graph.links
+}|tojson }}</script>
 {% endblock %}
-{% block scripts %}
-<script>
-  const skills = {{ data.analysis.skills|map(attribute='name')|list|tojson }};
-  const values = {{ data.analysis.skills|map(attribute='score')|list|tojson }};
-  const completed = {{ data.completed|tojson }};
-  const pending = {{ data.pending|tojson }};
-  const weeklyLabels = {{ data.weekly_activity|map(attribute='label')|list|tojson }};
-  const weeklyCounts = {{ data.weekly_activity|map(attribute='completed')|list|tojson }};
-  if (window.Chart) {
-    const shared = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
-    const skillCanvas = document.getElementById('skillsChart');
-    if (skillCanvas) new Chart(skillCanvas, { type: 'bar', data: { labels: skills, datasets: [{ data: values, backgroundColor: '#34d6c3', borderRadius: 6, maxBarThickness: 28 }] }, options: { ...shared, scales: { x: { ticks: { color: '#91a4b7' }, grid: { display: false } }, y: { min: 0, max: 100, ticks: { color: '#91a4b7', callback: value => value + '%' }, grid: { color: 'rgba(152,176,194,.11)' } } } } });
-    const taskCanvas = document.getElementById('tasksChart');
-    if (taskCanvas) new Chart(taskCanvas, { type: 'doughnut', data: { labels: ['Completed', 'Pending'], datasets: [{ data: [completed, pending], backgroundColor: ['#b2ed68', '#263a4d'], borderWidth: 0, hoverOffset: 5 }] }, options: { ...shared, cutout: '76%', plugins: { legend: { display: false } } } });
-    const weeklyCanvas = document.getElementById('weeklyChart');
-    if (weeklyCanvas) new Chart(weeklyCanvas, { type: 'bar', data: { labels: weeklyLabels, datasets: [{ data: weeklyCounts, backgroundColor: '#769cf4', borderRadius: 6, maxBarThickness: 30 }] }, options: { ...shared, scales: { x: { ticks: { color: '#91a4b7' }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: '#91a4b7', precision: 0 }, grid: { color: 'rgba(152,176,194,.11)' } } } } });
-  }
-</script>
-{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/analytics.js') }}" defer></script>{% endblock %}

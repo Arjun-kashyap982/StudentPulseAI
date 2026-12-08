@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Assessments — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Assessments{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">PERFORMANCE &amp; CALIBRATION</span>
+    <h1>Assessment log &amp; diagnostics</h1>
+    <p>Record quizzes, mock interviews, and evaluations with self-reported confidence to track score trends, strengths, and recommended practice areas.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-secondary" href="{{ url_for('main.analytics') }}">Open Progress Intelligence &rarr;</a>
+    <button class="button button-primary" type="button" data-modal-open="#addAssessmentModal">{{ icon('plus', 15) }} Log assessment</button>
+  </div>
+</section>
+
+<section class="assessment-summary-grid">
+  <article class="card">
+    <span class="eyebrow">RESULTS RECORDED</span>
+    <strong style="display:block;font-family:var(--font-display);font-size:30px;margin-top:4px;">{{ assessments|length }}</strong>
+    <span class="muted" style="font-size:13px;">Saved to your account</span>
+  </article>
+  <article class="card">
+    <span class="eyebrow">CALIBRATION STATUS</span>
+    <strong style="display:block;font-family:var(--font-display);font-size:24px;margin-top:4px;color:var(--accent);">{{ calibration.status }}</strong>
+    <span class="muted" style="font-size:13px;">{% if calibration.has_data %}Avg score {{ calibration.avg_score }}% vs confidence {{ calibration.avg_confidence }}%{% else %}Log your first result{% endif %}</span>
+  </article>
+  <article class="card">
+    <span class="eyebrow">LATEST RESULT</span>
+    <strong style="display:block;font-family:var(--font-display);font-size:30px;margin-top:4px;">{% if assessments %}{{ assessments[0]['score'] }}%{% else %}—{% endif %}</strong>
+    <span class="muted" style="font-size:13px;">{% if assessments %}{{ assessments[0]['title'] }}{% else %}No results yet{% endif %}</span>
+  </article>
+</section>
+
+{% if assessments %}
+<section class="chart-grid" style="margin-bottom:24px;">
+  <article class="card chart-card">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow">SCORE TRENDS</span>
+        <h2>Recent assessment progression</h2>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="assessmentHistoryChart" aria-label="Assessment score vs confidence trend"></canvas></div>
+  </article>
+
+  <article class="card">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow">SUBJECT-WISE RESULTS</span>
+        <h2>Strengths &amp; recommended practice</h2>
+      </div>
+    </div>
+    <div style="display:grid;gap:10px;">
+      {% for cat in categories %}
+        {% set cat_items = assessments|selectattr('category', 'equalto', cat)|list %}
+        {% if cat_items %}
+          {% set cat_avg = (cat_items|map(attribute='score')|sum / cat_items|length)|round(0)|int %}
+          <div style="padding:12px 14px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-md);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong>{{ cat }} <small class="muted" style="font-weight:400;">({{ cat_items|length }} result{% if cat_items|length != 1 %}s{% endif %})</small></strong>
+              <span class="badge {% if cat_avg >= 75 %}badge-emerald{% elif cat_avg >= 55 %}badge-amber{% else %}badge-rose{% endif %}">
+                {{ cat_avg }}% · {{ 'Strength' if cat_avg >= 75 else 'Practice focus' }}
+              </span>
+            </div>
+            <div class="progress-track thin"><i class="{% if cat_avg >= 75 %}strong{% elif cat_avg >= 55 %}developing{% else %}missing{% endif %}" style="width:{{ cat_avg }}%"></i></div>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </article>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-top">
+    <div>
+      <span class="eyebrow">ASSESSMENT HISTORY</span>
+      <h2>Recorded evaluations</h2>
+    </div>
+    <span class="count-badge">{{ assessments|length }} results</span>
+  </div>
+  {% if assessments %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;">
+      {% for item in assessments %}
+      {% set gap = item['confidence'] - item['score'] %}
+      <article class="career-requirement">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          <div>
+            <span class="badge badge-blue">{{ item['category'] }}</span>
+            {% if item['skill_name'] %}<span class="count-badge">{{ item['skill_name'] }}</span>{% endif %}
+            <h3 style="font-size:16.5px;margin-top:8px;">{{ item['title'] }}</h3>
+          </div>
+          <form method="post" action="{{ url_for('main.delete_assessment', assessment_id=item['id']) }}" data-confirm="Remove {{ item['title'] }} from your assessment history?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="icon-button" type="submit" aria-label="Delete assessment">×</button>
+          </form>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:13.5px;color:var(--text-secondary);">
+          <span>Score: <strong style="color:var(--text-primary);">{{ item['score'] }}%</strong></span>
+          <span>Confidence: <strong style="color:var(--text-primary);">{{ item['confidence'] }}%</strong></span>
+          <span>Gap: <strong style="color:{{ 'var(--emerald)' if gap|abs <= 10 else 'var(--amber)' }}">{{ '%+d'|format(gap) }} pts</strong></span>
+          <span class="muted">{{ item['taken_on'] }}</span>
+        </div>
+        <details class="record-edit">
+          <summary>Edit result</summary>
+          <form method="post" class="form-grid record-edit-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="edit">
+            <input type="hidden" name="assessment_id" value="{{ item['id'] }}">
+            <label>Assessment name<input name="title" maxlength="120" value="{{ item['title'] }}" required></label>
+            <label>Category
+              <select name="category" required>
+                {% for category in categories %}
+                  <option value="{{ category }}" {% if item['category'] == category %}selected{% endif %}>{{ category }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Focused skill
+              <select name="skill_name">
+                <option value="">General assessment</option>
+                {% for skill in skill_names %}
+                  <option value="{{ skill }}" {% if item['skill_name'] == skill %}selected{% endif %}>{{ skill }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Date<input type="date" name="taken_on" max="{{ today }}" value="{{ item['taken_on'] }}" required></label>
+            <label>Score (%)<input type="number" name="score" min="0" max="100" value="{{ item['score'] }}" required></label>
+            <label>Confidence (%)<input type="number" name="confidence" min="0" max="100" value="{{ item['confidence'] }}" required></label>
+            <div class="span-two"><button class="button button-small button-primary" type="submit">Save result</button></div>
+          </form>
+        </details>
+      </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <strong>No assessment results yet</strong>
+      <p>Add a quiz, mock interview, or coding evaluation result. Analytics, trends, and calibration charts will populate automatically.</p>
+      <button class="button button-primary" type="button" data-modal-open="#addAssessmentModal">Log your first assessment</button>
+    </div>
+  {% endif %}
+</section>
+
+<!-- Log Assessment Modal -->
+<dialog class="workspace-dialog" id="addAssessmentModal" aria-labelledby="addAssessmentTitle">
+  <div class="dialog-header">
+    <div>
+      <span class="eyebrow">RECORD REAL RESULT</span>
+      <h2 id="addAssessmentTitle">Add assessment</h2>
+    </div>
+    <button class="icon-button" type="button" data-dialog-close aria-label="Close modal">×</button>
+  </div>
+  <form method="post" class="form-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Assessment name<input name="title" maxlength="120" placeholder="Python fundamentals quiz" required></label>
+    <label>Category
+      <select name="category" required>
+        <option value="">Choose a category</option>
+        {% for category in categories %}
+          <option value="{{ category }}">{{ category }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Focused skill <small>(optional)</small>
+      <select name="skill_name">
+        <option value="">General assessment</option>
+        {% for skill in skill_names %}
+          <option value="{{ skill }}">{{ skill }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="form-row">
+      <label>Score (%)<input type="number" name="score" min="0" max="100" placeholder="0–100" required></label>
+      <label>Confidence (%)<input type="number" name="confidence" min="0" max="100" placeholder="0–100" required></label>
+    </div>
+    <label>Assessment date<input type="date" name="taken_on" max="{{ today }}" value="{{ today }}" required></label>
+    <div class="dialog-actions">
+      <button class="button button-secondary" type="button" data-dialog-close>Cancel</button>
+      <button class="button button-primary" type="submit">Save assessment &rarr;</button>
+    </div>
+  </form>
+</dialog>
+
+{% if assessments %}
+<script id="assessmentTrendData" type="application/json">{{ {
+  'labels': assessments|reverse|map(attribute='title')|list,
+  'scores': assessments|reverse|map(attribute='score')|list,
+  'confidence': assessments|reverse|map(attribute='confidence')|list
+}|tojson }}</script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const el = document.getElementById("assessmentHistoryChart");
+  const raw = document.getElementById("assessmentTrendData");
+  if (!el || !raw || !window.Chart) return;
+  const d = JSON.parse(raw.textContent);
+  new Chart(el, {
+    type: "line",
+    data: {
+      labels: d.labels,
+      datasets: [
+        { label: "Actual Score (%)", data: d.scores, borderColor: "#2563eb", backgroundColor: "rgba(37, 99, 235, 0.12)", fill: true, tension: 0.3, borderWidth: 2.5 },
+        { label: "Confidence (%)", data: d.confidence, borderColor: "#7c3aed", borderDash: [5, 4], tension: 0.3, borderWidth: 2 }
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom" } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: "#64748b", font: { size: 11 } } },
+        y: { min: 0, max: 100, grid: { color: "#e2e8f0" }, ticks: { color: "#64748b", callback: (v) => v + "%" } },
+      },
+    },
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

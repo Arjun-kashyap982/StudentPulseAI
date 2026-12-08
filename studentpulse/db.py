@@ -62,7 +62,7 @@ def get_db():
     if "db" not in g:
         database_path = current_app.config["DATABASE"]
         Path(database_path).parent.mkdir(parents=True, exist_ok=True)
-        g.db = sqlite3.connect(database_path)
+        g.db = sqlite3.connect(database_path, timeout=5.0)
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
@@ -83,6 +83,7 @@ def init_db():
             name TEXT NOT NULL,
             email TEXT NOT NULL UNIQUE COLLATE NOCASE,
             password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'student',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS profiles (
@@ -94,7 +95,13 @@ def init_db():
             programming_languages TEXT NOT NULL DEFAULT '',
             interests TEXT NOT NULL DEFAULT '',
             experience TEXT NOT NULL DEFAULT '',
-            weekly_task_goal INTEGER NOT NULL DEFAULT 3 CHECK(weekly_task_goal BETWEEN 1 AND 20)
+            professional_summary TEXT NOT NULL DEFAULT '',
+            github_url TEXT NOT NULL DEFAULT '',
+            linkedin_url TEXT NOT NULL DEFAULT '',
+            weekly_task_goal INTEGER NOT NULL DEFAULT 3 CHECK(weekly_task_goal BETWEEN 1 AND 20),
+            public_portfolio INTEGER NOT NULL DEFAULT 0 CHECK(public_portfolio IN (0, 1)),
+            portfolio_headline TEXT NOT NULL DEFAULT '',
+            target_graduation TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS role_skills (
             role TEXT NOT NULL,
@@ -109,9 +116,20 @@ def init_db():
             name TEXT NOT NULL,
             level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 3),
             evidence TEXT NOT NULL DEFAULT '',
+            last_practiced_on TEXT NOT NULL DEFAULT '',
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(user_id, name COLLATE NOCASE)
         );
+        CREATE TABLE IF NOT EXISTS skill_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 3),
+            recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(skill_id, level, recorded_at)
+        );
+        CREATE INDEX IF NOT EXISTS idx_skill_history_user_date
+            ON skill_history(user_id, recorded_at, skill_id);
         CREATE TABLE IF NOT EXISTS projects (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -119,7 +137,14 @@ def init_db():
             description TEXT NOT NULL DEFAULT '',
             technologies TEXT NOT NULL DEFAULT '',
             link TEXT NOT NULL DEFAULT '',
-            completion_date TEXT NOT NULL DEFAULT ''
+            demo_link TEXT NOT NULL DEFAULT '',
+            image_url TEXT NOT NULL DEFAULT '',
+            skill_names TEXT NOT NULL DEFAULT '',
+            completion_date TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'Completed',
+            mentor_feedback TEXT NOT NULL DEFAULT '',
+            feedback_by TEXT NOT NULL DEFAULT '',
+            feedback_at TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS certifications (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -127,8 +152,22 @@ def init_db():
             name TEXT NOT NULL,
             issuer TEXT NOT NULL DEFAULT '',
             issue_date TEXT NOT NULL DEFAULT '',
-            link TEXT NOT NULL DEFAULT ''
+            link TEXT NOT NULL DEFAULT '',
+            skill_names TEXT NOT NULL DEFAULT ''
         );
+        CREATE TABLE IF NOT EXISTS assessments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            category TEXT NOT NULL,
+            skill_name TEXT NOT NULL DEFAULT '',
+            score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 100),
+            confidence INTEGER NOT NULL CHECK(confidence BETWEEN 0 AND 100),
+            taken_on TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_assessments_user_date
+            ON assessments(user_id, taken_on, id);
         CREATE TABLE IF NOT EXISTS tasks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -140,6 +179,8 @@ def init_db():
             estimated_minutes INTEGER NOT NULL DEFAULT 60,
             completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0, 1)),
             due_date TEXT NOT NULL DEFAULT '',
+            assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            source TEXT NOT NULL DEFAULT 'student',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             completed_at TEXT
         );
@@ -149,8 +190,46 @@ def init_db():
             message TEXT NOT NULL,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS ai_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            session_id TEXT NOT NULL DEFAULT 'default',
+            role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_ai_messages_user_session
+            ON ai_messages(user_id, session_id, id);
+        CREATE TABLE IF NOT EXISTS faculty_feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            faculty_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            feedback_type TEXT NOT NULL DEFAULT 'General',
+            target_title TEXT NOT NULL DEFAULT '',
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_faculty_feedback_student
+            ON faculty_feedback(student_id, id DESC);
+        CREATE TABLE IF NOT EXISTS mock_interviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            role TEXT NOT NULL DEFAULT '',
+            skill_focus TEXT NOT NULL DEFAULT '',
+            difficulty TEXT NOT NULL DEFAULT 'Intermediate',
+            question TEXT NOT NULL,
+            student_answer TEXT NOT NULL DEFAULT '',
+            ai_feedback TEXT NOT NULL DEFAULT '',
+            score INTEGER CHECK(score BETWEEN 0 AND 100),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_mock_interviews_user
+            ON mock_interviews(user_id, id DESC);
         """
     )
+    user_columns = {row["name"] for row in db.execute("PRAGMA table_info(users)").fetchall()}
+    if "role" not in user_columns:
+        db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'student'")
     profile_columns = {
         row["name"] for row in db.execute("PRAGMA table_info(profiles)").fetchall()
     }
@@ -163,9 +242,51 @@ def init_db():
             "ALTER TABLE profiles ADD COLUMN weekly_task_goal INTEGER NOT NULL DEFAULT 3 "
             "CHECK(weekly_task_goal BETWEEN 1 AND 20)"
         )
+    profile_additions = {
+        "professional_summary": "TEXT NOT NULL DEFAULT ''",
+        "github_url": "TEXT NOT NULL DEFAULT ''",
+        "linkedin_url": "TEXT NOT NULL DEFAULT ''",
+        "public_portfolio": "INTEGER NOT NULL DEFAULT 0 CHECK(public_portfolio IN (0, 1))",
+        "portfolio_headline": "TEXT NOT NULL DEFAULT ''",
+        "target_graduation": "TEXT NOT NULL DEFAULT ''",
+    }
+    for column, definition in profile_additions.items():
+        if column not in profile_columns:
+            db.execute(f"ALTER TABLE profiles ADD COLUMN {column} {definition}")
+    skill_columns = {row["name"] for row in db.execute("PRAGMA table_info(skills)").fetchall()}
+    if "last_practiced_on" not in skill_columns:
+        db.execute("ALTER TABLE skills ADD COLUMN last_practiced_on TEXT NOT NULL DEFAULT ''")
+    project_columns = {row["name"] for row in db.execute("PRAGMA table_info(projects)").fetchall()}
+    project_additions = {
+        "demo_link": "TEXT NOT NULL DEFAULT ''",
+        "image_url": "TEXT NOT NULL DEFAULT ''",
+        "skill_names": "TEXT NOT NULL DEFAULT ''",
+        "status": "TEXT NOT NULL DEFAULT 'Completed'",
+        "mentor_feedback": "TEXT NOT NULL DEFAULT ''",
+        "feedback_by": "TEXT NOT NULL DEFAULT ''",
+        "feedback_at": "TEXT NOT NULL DEFAULT ''",
+    }
+    for column, definition in project_additions.items():
+        if column not in project_columns:
+            db.execute(f"ALTER TABLE projects ADD COLUMN {column} {definition}")
+    certification_columns = {
+        row["name"] for row in db.execute("PRAGMA table_info(certifications)").fetchall()
+    }
+    if "skill_names" not in certification_columns:
+        db.execute("ALTER TABLE certifications ADD COLUMN skill_names TEXT NOT NULL DEFAULT ''")
     task_columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)").fetchall()}
     if "due_date" not in task_columns:
         db.execute("ALTER TABLE tasks ADD COLUMN due_date TEXT NOT NULL DEFAULT ''")
+    if "assigned_by" not in task_columns:
+        db.execute("ALTER TABLE tasks ADD COLUMN assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL")
+    if "source" not in task_columns:
+        db.execute("ALTER TABLE tasks ADD COLUMN source TEXT NOT NULL DEFAULT 'student'")
+    db.execute(
+        "INSERT OR IGNORE INTO skill_history(skill_id, user_id, level, recorded_at) "
+        "SELECT s.id, s.user_id, s.level, COALESCE(NULLIF(s.updated_at, ''), CURRENT_TIMESTAMP) "
+        "FROM skills s WHERE NOT EXISTS "
+        "(SELECT 1 FROM skill_history h WHERE h.skill_id=s.id)"
+    )
     for role, skills in ROLE_SKILLS.items():
         db.executemany(
             "INSERT OR IGNORE INTO role_skills(role, skill_name, target_level, explanation) "
@@ -210,29 +331,59 @@ def create_growth_plan(user_id, role):
 
 def seed_demo(reset=False):
     db = get_db()
+    faculty_email = "faculty@studentpulse.ai"
+    faculty_user = db.execute("SELECT id FROM users WHERE email = ?", (faculty_email,)).fetchone()
+    if not faculty_user:
+        cursor = db.execute(
+            "INSERT INTO users(name, email, password_hash, role) VALUES (?, ?, ?, ?)",
+            ("Dr. Meera Nair (Faculty)", faculty_email, generate_password_hash("Faculty1234!"), "faculty"),
+        )
+        faculty_id = cursor.lastrowid
+        db.execute(
+            "INSERT INTO profiles(user_id, college, degree, professional_summary) VALUES (?, ?, ?, ?)",
+            (
+                faculty_id,
+                "Northstar Institute of Technology",
+                "Department of Computer Applications",
+                "Faculty advisor overseeing career readiness, project reviews, and student growth interventions.",
+            ),
+        )
+        db.commit()
+
     email = "demo@studentpulse.ai"
     user = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
     if user and not reset:
         return
     if user:
         user_id = user["id"]
-        for table in ("activities", "tasks", "skills", "projects", "certifications"):
+        for table in (
+            "activities",
+            "tasks",
+            "skills",
+            "projects",
+            "certifications",
+            "assessments",
+            "ai_messages",
+            "mock_interviews",
+        ):
             db.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+        db.execute("DELETE FROM faculty_feedback WHERE student_id = ?", (user_id,))
         db.execute(
             "UPDATE profiles SET college='', degree='', year_semester='', career_goal='', "
-            "interests='', experience='' WHERE user_id = ?",
+            "interests='', experience='', professional_summary='', github_url='', linkedin_url='', "
+            "public_portfolio=0, portfolio_headline='', target_graduation='' WHERE user_id = ?",
             (user_id,),
         )
     else:
         cursor = db.execute(
-            "INSERT INTO users(name, email, password_hash) VALUES (?, ?, ?)",
-            ("Aarav Sharma (Demo)", email, generate_password_hash("Demo1234!")),
+            "INSERT INTO users(name, email, password_hash, role) VALUES (?, ?, ?, ?)",
+            ("Aarav Sharma (Demo)", email, generate_password_hash("Demo1234!"), "student"),
         )
         user_id = cursor.lastrowid
         db.execute("INSERT INTO profiles(user_id) VALUES (?)", (user_id,))
     db.execute(
         "UPDATE profiles SET college=?, degree=?, year_semester=?, career_goal=?, "
-        "programming_languages=?, interests=?, experience=? "
+        "programming_languages=?, interests=?, experience=?, professional_summary=?, target_graduation=? "
         "WHERE user_id=?",
         (
             "Northstar Institute of Technology",
@@ -242,24 +393,32 @@ def seed_demo(reset=False):
             "Python, JavaScript",
             "Open-source, product design, problem solving",
             "Student developer; completed academic and personal projects.",
+            "MCA candidate building full-stack web applications and sharpening testing and API skills.",
+            "May 2027",
             user_id,
         ),
     )
+    today = date.today()
     sample_skills = [
-        ("Python", 2, "Built a Flask student task tracker."),
-        ("Git", 2, "Used branches and commits for class projects."),
-        ("SQL", 1, "Designed SQLite tables for a coursework project."),
-        ("HTML/CSS", 2, "Created responsive pages for a portfolio."),
-        ("JavaScript", 1, "Added form validation and small UI interactions."),
-        ("Data Structures", 1, "Practiced arrays, stacks, and basic complexity."),
+        ("Python", 2, "Built a Flask student task tracker.", (today - timedelta(days=3)).isoformat()),
+        ("Git", 2, "Used branches and commits for class projects.", (today - timedelta(days=6)).isoformat()),
+        ("SQL", 1, "Designed SQLite tables for a coursework project.", (today - timedelta(days=18)).isoformat()),
+        ("HTML/CSS", 2, "Created responsive pages for a portfolio.", (today - timedelta(days=4)).isoformat()),
+        ("JavaScript", 1, "Added form validation and small UI interactions.", (today - timedelta(days=15)).isoformat()),
+        ("Data Structures", 1, "Practiced arrays, stacks, and basic complexity.", (today - timedelta(days=21)).isoformat()),
     ]
     db.executemany(
-        "INSERT INTO skills(user_id, name, level, evidence) VALUES (?, ?, ?, ?)",
+        "INSERT INTO skills(user_id, name, level, evidence, last_practiced_on) VALUES (?, ?, ?, ?, ?)",
         [(user_id, *skill) for skill in sample_skills],
     )
+    db.execute(
+        "INSERT OR IGNORE INTO skill_history(skill_id, user_id, level, recorded_at) "
+        "SELECT id, user_id, level, updated_at FROM skills WHERE user_id=?",
+        (user_id,),
+    )
     db.executemany(
-        "INSERT INTO projects(user_id, name, description, technologies, link, completion_date) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO projects(user_id, name, description, technologies, link, skill_names, completion_date, status) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 user_id,
@@ -267,7 +426,9 @@ def seed_demo(reset=False):
                 "A small tool for browsing and organizing student events.",
                 "Python, Flask, SQLite",
                 "https://example.com/campus-event-planner",
-                (date.today() - timedelta(days=70)).isoformat(),
+                '["Python", "SQL"]',
+                (today - timedelta(days=70)).isoformat(),
+                "Completed",
             ),
             (
                 user_id,
@@ -275,18 +436,21 @@ def seed_demo(reset=False):
                 "Responsive portfolio to present coursework and project notes.",
                 "HTML, CSS, JavaScript",
                 "https://example.com/aarav-portfolio",
-                (date.today() - timedelta(days=35)).isoformat(),
+                '["HTML/CSS", "JavaScript", "Git"]',
+                (today - timedelta(days=35)).isoformat(),
+                "Completed",
             ),
         ],
     )
     db.execute(
-        "INSERT INTO certifications(user_id, name, issuer, issue_date, link) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO certifications(user_id, name, issuer, issue_date, link, skill_names) VALUES (?, ?, ?, ?, ?, ?)",
         (
             user_id,
             "Python Essentials",
             "Open Learning Academy (sample)",
-            (date.today() - timedelta(days=50)).isoformat(),
+            (today - timedelta(days=50)).isoformat(),
             "https://example.com/sample-certificate",
+            '["Python"]',
         ),
     )
     create_growth_plan(user_id, "Software Developer")
@@ -296,7 +460,7 @@ def seed_demo(reset=False):
     if task_ids:
         db.execute(
             "UPDATE tasks SET completed=1, completed_at=? WHERE id=?",
-            (date.today().isoformat(), task_ids[0]["id"]),
+            (today.isoformat(), task_ids[0]["id"]),
         )
     for message in (
         "Demo profile and Software Developer goal set up.",

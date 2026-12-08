@@ -1,44 +1,247 @@
+{% from "_icons.html" import icon %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#08121e">
+  <meta name="theme-color" content="#0f172a">
   <title>{% block title %}StudentPulse AI{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% if g.user %}workspace-body{% else %}public-body{% endif %}">
   {% if g.user %}
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="{{ url_for('main.dashboard') }}"><span class="brand-mark">S</span><span>student<span class="brand-accent">pulse</span><small>AI CAREER COMPANION</small></span></a>
-      <div class="nav-label">WORKSPACE</div>
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand-row">
+        <a class="brand" href="{{ url_for('main.faculty_dashboard' if g.user.role == 'faculty' else 'main.dashboard') }}">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span class="brand-copy">
+            <span>student<span class="brand-accent">pulse</span></span>
+            <small>{% if g.user.role == 'faculty' %}FACULTY COMMAND{% else %}CAREER INTELLIGENCE{% endif %}</small>
+          </span>
+        </a>
+        <button class="sidebar-collapse" id="sidebarCollapse" type="button" aria-label="Collapse sidebar" aria-pressed="false" title="Collapse sidebar">
+          {{ icon('chevron-left', 16) }}
+        </button>
+      </div>
+
       <nav class="side-nav">
-        {% set links = [
-          ('dashboard','Overview','▦'),('profile','My Profile','◉'),('career','Career Goals','◎'),
-          ('skills','Skills','⌘'),('gap_analysis','Skill Gap Analysis','◫'),('growth_plan','Growth Plan','↗'),
-          ('ai_coach','AI Career Coach','✦'),('projects','Projects','▧'),('certifications','Certifications','◇'),('analytics','Progress & Analytics','▤'),
-          ('architecture','System Architecture','⌘'),
-          ('settings','Settings','⚙')
-        ] %}
-        {% for endpoint, label, icon in links %}
-          <a class="nav-link {% if request.endpoint == 'main.' ~ endpoint %}active{% endif %}" href="{{ url_for('main.' ~ endpoint) }}"><span class="nav-icon">{{ icon }}</span>{{ label }}</a>
-        {% endfor %}
+        {% if g.user.role == 'faculty' %}
+          <div class="nav-group">
+            <div class="nav-label">FACULTY COMMAND</div>
+            <a class="nav-link {% if request.endpoint in ['main.faculty_dashboard', 'main.faculty_student_report'] %}active{% endif %}" href="{{ url_for('main.faculty_dashboard') }}" title="Cohort Overview">
+              <span class="nav-icon">{{ icon('faculty', 17) }}</span><span class="nav-text">Cohort Overview</span>
+            </a>
+            <a class="nav-link" href="{{ url_for('main.faculty_export_cohort') }}" title="Export Cohort CSV">
+              <span class="nav-icon">{{ icon('download', 17) }}</span><span class="nav-text">Export Cohort CSV</span>
+            </a>
+          </div>
+          <div class="nav-group">
+            <div class="nav-label">DEVELOPER TOOLS</div>
+            <a class="nav-link {% if request.endpoint == 'main.api_docs' %}active{% endif %}" href="{{ url_for('main.api_docs') }}" title="API Explorer">
+              <span class="nav-icon">{{ icon('api', 17) }}</span><span class="nav-text">API Explorer</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'main.architecture' %}active{% endif %}" href="{{ url_for('main.architecture') }}" title="System Architecture">
+              <span class="nav-icon">{{ icon('architecture', 17) }}</span><span class="nav-text">System Architecture</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'main.settings' %}active{% endif %}" href="{{ url_for('main.settings') }}" title="Settings">
+              <span class="nav-icon">{{ icon('settings', 17) }}</span><span class="nav-text">Settings</span>
+            </a>
+          </div>
+        {% else %}
+          <div class="nav-group">
+            <div class="nav-label">WORKSPACE</div>
+            <a class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}" href="{{ url_for('main.dashboard') }}" title="Overview">
+              <span class="nav-icon">{{ icon('overview', 17) }}</span><span class="nav-text">Overview</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'main.profile' %}active{% endif %}" href="{{ url_for('main.profile') }}" title="My Profile">
+              <span class="nav-icon">{{ icon('profile', 17) }}</span><span class="nav-text">My Profile</span>
+            </a>
+          </div>
+
+          <div class="nav-group">
+            <div class="nav-label">CAREER DEVELOPMENT</div>
+            {% set career_links = [
+              ('career', 'Career Goals', 'career'),
+              ('skills', 'Skills', 'skills'),
+              ('gap_analysis', 'Skill Gap Analysis', 'gap'),
+              ('growth_plan', 'Growth Plan', 'plan'),
+            ] %}
+            {% for endpoint, label, ic in career_links %}
+              <a class="nav-link {% if request.endpoint == 'main.' ~ endpoint %}active{% endif %}" href="{{ url_for('main.' ~ endpoint) }}" title="{{ label }}">
+                <span class="nav-icon">{{ icon(ic, 17) }}</span><span class="nav-text">{{ label }}</span>
+              </a>
+            {% endfor %}
+          </div>
+
+          <div class="nav-group">
+            <div class="nav-label">INTELLIGENCE</div>
+            <a class="nav-link {% if request.endpoint == 'main.ai_coach' %}active{% endif %}" href="{{ url_for('main.ai_coach') }}" title="AI Career Coach">
+              <span class="nav-icon">{{ icon('coach', 17) }}</span><span class="nav-text">AI Career Coach</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'main.analytics' %}active{% endif %}" href="{{ url_for('main.analytics') }}" title="Progress Intelligence">
+              <span class="nav-icon">{{ icon('analytics', 17) }}</span><span class="nav-text">Progress Intelligence</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'main.mock_interview' %}active{% endif %}" href="{{ url_for('main.mock_interview') }}" title="Mock Interview Studio">
+              <span class="nav-icon">{{ icon('sparkles', 17) }}</span><span class="nav-text">Mock Interview Studio</span>
+            </a>
+          </div>
+
+          <div class="nav-group">
+            <div class="nav-label">PORTFOLIO</div>
+            <a class="nav-link {% if request.endpoint == 'main.projects' %}active{% endif %}" href="{{ url_for('main.projects') }}" title="Projects">
+              <span class="nav-icon">{{ icon('projects', 17) }}</span><span class="nav-text">Projects</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'main.certifications' %}active{% endif %}" href="{{ url_for('main.certifications') }}" title="Certifications">
+              <span class="nav-icon">{{ icon('certifications', 17) }}</span><span class="nav-text">Certifications</span>
+            </a>
+          </div>
+
+          <div class="nav-group">
+            <div class="nav-label">ASSESSMENT</div>
+            <a class="nav-link {% if request.endpoint in ['main.assessments', 'main.delete_assessment'] %}active{% endif %}" href="{{ url_for('main.assessments') }}" title="Assessments">
+              <span class="nav-icon">{{ icon('assessments', 17) }}</span><span class="nav-text">Assessments</span>
+            </a>
+          </div>
+
+          <div class="nav-group nav-group-secondary">
+            <div class="nav-label">DEVELOPER TOOLS</div>
+            <a class="nav-link {% if request.endpoint == 'main.api_docs' %}active{% endif %}" href="{{ url_for('main.api_docs') }}" title="API Explorer">
+              <span class="nav-icon">{{ icon('api', 17) }}</span><span class="nav-text">API Explorer</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'main.architecture' %}active{% endif %}" href="{{ url_for('main.architecture') }}" title="System Architecture">
+              <span class="nav-icon">{{ icon('architecture', 17) }}</span><span class="nav-text">Architecture</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'main.settings' %}active{% endif %}" href="{{ url_for('main.settings') }}" title="Settings">
+              <span class="nav-icon">{{ icon('settings', 17) }}</span><span class="nav-text">Settings</span>
+            </a>
+          </div>
+        {% endif %}
       </nav>
+
       <div class="sidebar-bottom">
-        <div class="mini-profile"><span class="avatar">{{ g.user.name[:1]|upper }}</span><div><strong>{{ g.user.name }}</strong><small>{{ g.user.email }}</small></div></div>
-        <form action="{{ url_for('main.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-link logout-button" type="submit"><span class="nav-icon">↪</span>Log out</button></form>
+        <a class="mini-profile" href="{{ url_for('main.faculty_dashboard' if g.user.role == 'faculty' else 'main.profile') }}">
+          <span class="avatar">{{ g.user.name[:1]|upper }}</span>
+          <div class="mini-profile-copy">
+            <strong>{{ g.user.name.split(' (')[0] }}</strong>
+            <small>{% if g.user.role == 'faculty' %}Faculty Advisor{% else %}Student Account{% endif %}</small>
+          </div>
+        </a>
       </div>
     </aside>
+
+    <button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Close navigation"></button>
+
     <main class="main-area">
-      <header class="topbar"><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button><span class="breadcrumb">Workspace <b>/</b> {% block breadcrumb %}Overview{% endblock %}</span><span class="topbar-status"><i></i> Your progress is saved</span></header>
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">
+            {{ icon('menu', 19) }}
+          </button>
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('main.faculty_dashboard' if g.user.role == 'faculty' else 'main.dashboard') }}">StudentPulse</a>
+            <span class="breadcrumb-sep" aria-hidden="true">/</span>
+            <span class="breadcrumb-current">{% block breadcrumb %}Overview{% endblock %}</span>
+          </nav>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="search-trigger" id="globalSearchOpen" type="button" aria-haspopup="dialog">
+            {{ icon('search', 15) }}
+            <span>Search workspace…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+
+          {% if g.user.role != 'faculty' %}
+          <a class="button button-small button-ai topbar-quick-cta" href="{{ url_for('main.ai_coach') }}">
+            {{ icon('sparkles', 14) }}
+            <span>AI Coach</span>
+          </a>
+
+          <details class="topbar-popover notification-popover">
+            <summary class="topbar-icon-button" aria-label="Notifications and deadlines" title="Upcoming deadlines">
+              {{ icon('bell', 16) }}
+              {% if shell_alert_count %}<i class="notification-count">{{ shell_alert_count }}</i>{% endif %}
+            </summary>
+            <div class="popover-panel">
+              <div class="popover-heading">
+                <div>
+                  <span class="eyebrow">NOTIFICATIONS</span>
+                  <strong>Deadlines &amp; Alerts</strong>
+                </div>
+                <a href="{{ url_for('main.growth_plan') }}">Open plan</a>
+              </div>
+              {% if shell_alerts %}
+                <ul class="deadline-list">
+                  {% for task in shell_alerts %}
+                  <li class="{% if task['due_date'] < shell_today %}is-overdue{% endif %}">
+                    <span class="deadline-dot"></span>
+                    <span>
+                      <strong>{{ task['title'] }}</strong>
+                      <small>{% if task['due_date'] < shell_today %}Overdue · {% elif task['due_date'] == shell_today %}Due today · {% else %}Due · {% endif %}{{ task['due_date'] }}</small>
+                    </span>
+                  </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="popover-empty">All clear. No upcoming task deadlines within 7 days.</p>
+              {% endif %}
+              {% if shell_feedback_count %}
+                <div class="popover-footer-note">
+                  <span>{{ shell_feedback_count }} mentor feedback note(s) on your workspace</span>
+                </div>
+              {% endif %}
+            </div>
+          </details>
+          {% endif %}
+
+          <details class="topbar-popover account-popover">
+            <summary class="account-trigger" aria-label="Open account menu">
+              <span class="avatar">{{ g.user.name[:1]|upper }}</span>
+              <span class="account-trigger-name">{{ g.user.name.split(' (')[0] }}</span>
+              <span class="account-chevron">{{ icon('chevron-down', 14) }}</span>
+            </summary>
+            <div class="popover-panel account-panel">
+              <div class="account-card">
+                <span class="avatar">{{ g.user.name[:1]|upper }}</span>
+                <span>
+                  <strong>{{ g.user.name.split(' (')[0] }}</strong>
+                  <small>{{ g.user.email }}</small>
+                </span>
+              </div>
+              {% if g.user.role != 'faculty' %}
+                <a href="{{ url_for('main.profile') }}">My Profile</a>
+                <a href="{{ url_for('main.analytics') }}">Progress Intelligence</a>
+              {% else %}
+                <a href="{{ url_for('main.faculty_dashboard') }}">Faculty Command Center</a>
+              {% endif %}
+              <a href="{{ url_for('main.settings') }}">Account Settings</a>
+              <form action="{{ url_for('main.logout') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="logout-action">Sign out</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </header>
+
       <div class="page-content">
         {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}" role="status">{{ message }}<button type="button" aria-label="Dismiss" onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>{% endif %}
+          {% if messages %}
+            <div class="flash-stack">
+              {% for category, message in messages %}
+                <div class="flash {{ category }}" role="status">
+                  <span>{{ message }}</span>
+                  <button type="button" aria-label="Dismiss" onclick="this.parentElement.remove()">×</button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
         {% endwith %}
         {% block content %}{% endblock %}
       </div>
@@ -46,9 +249,88 @@
   </div>
   {% else %}
     {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}<div class="public-flashes">{% for category, message in messages %}<div class="flash {{ category }}" role="status">{{ message }}<button type="button" aria-label="Dismiss" onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>{% endif %}
+      {% if messages %}
+        <div class="public-flashes">
+          {% for category, message in messages %}
+            <div class="flash {{ category }}" role="status">
+              <span>{{ message }}</span>
+              <button type="button" aria-label="Dismiss" onclick="this.parentElement.remove()">×</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
     {% endwith %}
     {% block public_content %}{% endblock %}
+  {% endif %}
+
+  {% if g.user %}
+  <dialog class="workspace-dialog search-dialog" id="globalSearchDialog" aria-labelledby="globalSearchTitle">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow">COMMAND PALETTE</span>
+        <h2 id="globalSearchTitle">Jump to workspace</h2>
+      </div>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Close search">×</button>
+    </div>
+    <label class="search-dialog-field">
+      {{ icon('search', 16) }}
+      <input id="globalSearchInput" type="search" placeholder="Search pages, tools, or insights…" autocomplete="off">
+      <kbd>ESC</kbd>
+    </label>
+    <nav class="search-results" id="globalSearchResults" aria-label="Workspace pages">
+      {% if g.user.role == 'faculty' %}
+        {% set search_links = [
+          ('faculty_dashboard', 'Faculty Command Center'),
+          ('faculty_export_cohort', 'Export Cohort CSV'),
+          ('architecture', 'System Architecture'),
+          ('api_docs', 'API Explorer'),
+          ('settings', 'Account Settings')
+        ] %}
+      {% else %}
+        {% set search_links = [
+          ('dashboard', 'Overview — Career Command Center'),
+          ('profile', 'My Profile — Professional Identity'),
+          ('career', 'Career Goals Explorer'),
+          ('skills', 'Skills Intelligence'),
+          ('gap_analysis', 'Skill Gap Analysis'),
+          ('growth_plan', 'Growth Plan & Learning Calendar'),
+          ('ai_coach', 'AI Career Coach'),
+          ('analytics', 'Progress Intelligence Center'),
+          ('mock_interview', 'AI Mock Interview Studio'),
+          ('projects', 'Projects Portfolio'),
+          ('certifications', 'Certifications Gallery'),
+          ('assessments', 'Assessments Log'),
+          ('api_docs', 'API Explorer'),
+          ('architecture', 'System Architecture'),
+          ('settings', 'Account Settings')
+        ] %}
+      {% endif %}
+      {% for endpoint, label in search_links %}
+        <a href="{{ url_for('main.' ~ endpoint) }}" data-search-item data-search-label="{{ label|lower }}">
+          <span>{{ label }}</span>
+          <kbd>↵</kbd>
+        </a>
+      {% endfor %}
+      <p class="search-no-results" id="searchNoResults" hidden>No matching pages. Try another search.</p>
+    </nav>
+  </dialog>
+
+  <dialog class="workspace-dialog confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow">CONFIRM ACTION</span>
+        <h2 id="confirmTitle">Are you sure?</h2>
+      </div>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Close dialog">×</button>
+    </div>
+    <p id="confirmMessage">This action cannot be undone.</p>
+    <div class="dialog-actions">
+      <button class="button button-secondary" type="button" data-dialog-close>Cancel</button>
+      <button class="button button-danger" id="confirmAction" type="button">Confirm</button>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
   {% endif %}
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   {% block scripts %}{% endblock %}

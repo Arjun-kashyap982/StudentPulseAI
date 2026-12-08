@@ -1,7 +1,69 @@
 {% extends "base.html" %}
-{% block title %}Settings — StudentPulse AI{% endblock %}{% block breadcrumb %}Settings{% endblock %}
+{% block title %}Settings — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Settings{% endblock %}
 {% block content %}
-<section class="page-heading"><div><div class="eyebrow">ACCOUNT PREFERENCES</div><h1>Settings</h1><p>Manage your sign-in and demo data.</p></div></section>
-<div class="settings-grid"><section class="card form-card"><div class="card-top"><div><span class="eyebrow">ACCOUNT SECURITY</span><h2>Change password</h2></div></div><form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="password"><label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label><label>New password<input type="password" name="new_password" minlength="8" autocomplete="new-password" required><small>Use at least 8 characters.</small></label><button class="button button-primary" type="submit">Update password</button></form></section><section class="card form-card"><div class="card-top"><div><span class="eyebrow">DEMO DATA</span><h2>{% if is_demo %}Reset sample account{% else %}Sample account info{% endif %}</h2></div></div>{% if is_demo %}<p class="settings-copy">This account is clearly marked as a demo. Reset restores the sample profile, skills, projects, certification, and growth tasks.</p><form method="post" data-confirm="Restore the original sample data? Your demo changes will be replaced."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="reset_demo"><button class="button button-secondary" type="submit">Reset demo data</button></form>{% else %}<p class="settings-copy">Demo data is available separately and does not affect your personal account.</p><div class="demo-hint"><strong>Faculty demo</strong><span>demo@studentpulse.ai</span><span>Password: Demo1234!</span></div>{% endif %}</section></div>
-<section class="card privacy-card"><span class="eyebrow">YOUR DATA</span><h2>Private by account</h2><p>Each signed-in account has its own profile, skills, projects, certifications, growth plan, and activity history in the local SQLite database. If the optional AI Coach is configured, it sends the selected career goal, role-skill names and levels, and your chat messages to the configured provider. It does not send your account identity, college, profile notes, or skill evidence; AI chat history is not saved in the app database.</p></section>
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">ACCOUNT PREFERENCES</span>
+    <h1>Settings</h1>
+    <p>Manage your password, demo workspace data, and privacy controls.</p>
+  </div>
+</section>
+
+<div class="settings-grid">
+  <section class="card">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow">ACCOUNT SECURITY</span>
+        <h2>Change password</h2>
+      </div>
+    </div>
+    <form method="post" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="password">
+      <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+      <label>New password<input type="password" name="new_password" minlength="8" autocomplete="new-password" required><small>Use at least 8 characters.</small></label>
+      <button class="button button-primary" type="submit">Update password</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow">DEMO WORKSPACE</span>
+        <h2>{% if is_demo %}Reset sample account{% else %}Sample demo accounts{% endif %}</h2>
+      </div>
+    </div>
+    {% if is_demo %}
+      <p class="muted" style="font-size:13.5px;margin-bottom:16px;">This account is clearly marked as a student demo. Resetting restores the sample profile, skills, projects, certification, and growth tasks.</p>
+      <form method="post" data-confirm="Restore the original sample data? Your demo changes will be replaced.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="reset_demo">
+        <button class="button button-secondary" type="submit">Reset demo data</button>
+      </form>
+    {% else %}
+      <p class="muted" style="font-size:13.5px;margin-bottom:14px;">Demo accounts run separately and never affect your personal SQLite records.</p>
+      <div class="demo-credentials-grid" style="margin-top:0;padding-top:0;border-top:0;">
+        <div class="demo-hint">
+          <div>
+            <strong>Student Demo</strong>
+            <span>demo@studentpulse.ai · Demo1234!</span>
+          </div>
+        </div>
+        <div class="demo-hint">
+          <div>
+            <strong>Faculty Demo</strong>
+            <span>faculty@studentpulse.ai · Faculty1234!</span>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card section-block">
+  <span class="eyebrow">PRIVACY &amp; AI DATA BOUNDARIES</span>
+  <h2 style="margin:6px 0 8px;">Private by account</h2>
+  <p class="muted" style="font-size:13.5px;">Each signed-in account has its own profile, skills, projects, certifications, assessments, growth plan, and activity history in the local SQLite database. When the optional AI Coach is configured, only your career goal, readiness metrics, role-skill levels, and chat messages are sent to the configured AI provider; your name, email, college, and profile notes stay private. Faculty advisors can inspect cohort and mentored student reports only when signed in with a faculty role.</p>
+</section>
 {% endblock %}

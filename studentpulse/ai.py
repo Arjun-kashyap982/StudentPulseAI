@@ -65,8 +65,13 @@ def request_completion(messages):
 
 
 def parse_growth_tasks(content, allowed_skills):
+    cleaned = content.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if len(lines) >= 3 and lines[-1].strip().startswith("```"):
+            cleaned = "\n".join(lines[1:-1]).strip()
     try:
-        result = json.loads(content)
+        result = json.loads(cleaned)
         tasks = result["tasks"]
     except (json.JSONDecodeError, KeyError, TypeError) as exc:
         raise AIServiceError("The AI generated an invalid growth plan. Please try again.") from exc
@@ -110,3 +115,35 @@ def parse_growth_tasks(content, allowed_skills):
             }
         )
     return validated
+
+
+def parse_interview_evaluation(content):
+    cleaned = content.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if len(lines) >= 3 and lines[-1].strip().startswith("```"):
+            cleaned = "\n".join(lines[1:-1]).strip()
+    try:
+        result = json.loads(cleaned)
+        score = result["score"]
+        strengths = result.get("strengths", "")
+        improvements = result.get("improvements", "")
+        feedback = result["feedback"]
+    except (json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise AIServiceError("The AI returned an invalid interview evaluation. Please try again.") from exc
+
+    if (
+        not isinstance(score, int)
+        or isinstance(score, bool)
+        or not 0 <= score <= 100
+        or not isinstance(feedback, str)
+        or not feedback.strip()
+    ):
+        raise AIServiceError("The AI returned an invalid interview evaluation. Please try again.")
+
+    return {
+        "score": score,
+        "strengths": str(strengths).strip()[:600],
+        "improvements": str(improvements).strip()[:600],
+        "feedback": feedback.strip()[:1500],
+    }

@@ -6,8 +6,28 @@
   <div>
     <div class="eyebrow">HOW THE APP WORKS</div>
     <h1>System architecture</h1>
-    <p>Two views of the current application: its external data flows and the internal Flask, Python, and SQLite components.</p>
+    <p>Follow a request from the signed-in workspace through Flask services to your account data or the optional AI provider.</p>
   </div>
+</section>
+
+<section class="card live-architecture-card" data-reveal>
+  <div class="card-top"><div><span class="eyebrow">LIVE REQUEST FLOW</span><h2>How your data moves</h2></div><a class="subtle-link" href="{{ url_for('main.api_docs') }}">Explore the API <span aria-hidden="true">&rarr;</span></a></div>
+  <div class="architecture-flow-scroll">
+    <div class="architecture-flow" role="img" aria-label="The student workspace sends a same-origin request to Flask routes, Python services read or calculate account data in SQLite, and optional AI requests go to a configured provider.">
+      <div class="flow-node flow-browser"><span>01 / INPUT</span><strong>Student workspace</strong><small>Signed-in browser</small></div>
+      <svg class="architecture-flow-lines" viewBox="0 0 1040 190" aria-hidden="true" focusable="false">
+        <path class="flow-line primary-flow" d="M164 93 H264 M414 93 H514 M664 93 H764" />
+        <path class="flow-line ai-flow" d="M589 119 V157 H904 V119" />
+        <circle class="flow-dot"><animateMotion begin="indefinite" dur="3s" repeatCount="indefinite" path="M164 93 H264 M414 93 H514 M664 93 H764" /></circle>
+        <circle class="flow-dot flow-dot-ai"><animateMotion begin="indefinite" dur="3.8s" repeatCount="indefinite" path="M589 119 V157 H904 V119" /></circle>
+      </svg>
+      <div class="flow-node flow-api"><span>02 / ROUTES</span><strong>Flask API</strong><small>Session + CSRF checks</small></div>
+      <div class="flow-node flow-services"><span>03 / LOGIC</span><strong>Python services</strong><small>Readiness + proof map</small></div>
+      <div class="flow-node flow-database"><span>04 / STORAGE</span><strong>SQLite</strong><small>Account-scoped records</small></div>
+      <div class="flow-node flow-ai"><span>OPTIONAL</span><strong>AI provider</strong><small>Server-side API key</small></div>
+    </div>
+  </div>
+  <div class="architecture-flow-legend"><span><i class="legend-core"></i>Core request</span><span><i class="legend-ai"></i>Optional AI request</span><small>AI is off until a provider key is configured.</small></div>
 </section>
 
 <section class="card architecture-card">
@@ -36,12 +56,12 @@
   <article class="card">
     <span class="eyebrow">CURRENT RELEASE</span>
     <h2>What is implemented</h2>
-    <p>Flask handles signed-in routes, validation, and account-scoped SQLite operations. Python calculates role-skill readiness and rules-based recommendations. The optional AI Coach calls an OpenAI-compatible Chat Completions endpoint only when a server API key is configured; it can provide chat guidance and validated growth tasks.</p>
+    <p>Flask handles signed-in routes, validation, and account-scoped SQLite operations. Python calculates role-skill readiness, assessment trends, activity aggregates, and text-based portfolio signals. Read-only REST v1 endpoints expose account-scoped summaries; the OpenAPI 3.1 spec is public. The optional AI provider can return chat guidance, validated growth tasks, and opt-in analytics explanations when a server key is configured.</p>
   </article>
   <article class="card">
     <span class="eyebrow">INTEGRATION BOUNDARIES</span>
     <h2>What is not connected</h2>
-    <p>Resource suggestions currently open Google search links; there are no YouTube, GitHub, Coursera, or other learning-platform API integrations. Resume analysis, quizzes, course/LMS records, chat-history storage, predictive ML, and dedicated Gemini-specific API support are not implemented.</p>
+    <p>Resource suggestions currently open Google search links; there are no YouTube, GitHub, Coursera, or other learning-platform API integrations. Students enter assessment results manually; StudentPulse does not run or verify quizzes. There is no placement-officer or admin role, course/LMS data, file-upload storage, predictive ML, or dedicated Gemini-specific API adapter.</p>
   </article>
 </section>
 <p class="architecture-source-note">For the MCA project report, editable Mermaid source, and implementation notes, see <code>docs/architecture.md</code> and <code>docs/diagrams/</code>.</p>

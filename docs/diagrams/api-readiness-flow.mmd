@@ -1,0 +1,28 @@
+flowchart LR
+    browser["Signed-in StudentPulse workspace"]
+    explorer["API Explorer<br/>Same-origin fetch"]
+    routes["Flask REST API v1<br/>Session validation"]
+    services["Python services<br/>Readiness + proof mapping"]
+    sqlite[("SQLite<br/>Account-scoped records")]
+    openapi["OpenAPI 3.1<br/>Public schema document"]
+    ai["Optional AI provider<br/>Server-side key"]
+
+    browser --> explorer
+    explorer -->|"GET /api/v1/readiness"| routes
+    explorer -->|"GET /api/v1/portfolio"| routes
+    explorer -->|"GET /api/v1/roadmap"| routes
+    explorer -->|"GET /api/v1/analytics"| routes
+    explorer -->|"Same-origin session cookie"| routes
+    routes --> services
+    services <-->|"User-owned records"| sqlite
+    routes --> openapi
+    services -.->|"Optional coach requests"| ai
+
+    classDef user fill:#10243a,stroke:#63e5cf,color:#edf4f8,stroke-width:2px
+    classDef app fill:#112438,stroke:#76adf4,color:#edf4f8,stroke-width:2px
+    classDef data fill:#17372f,stroke:#c1ef83,color:#edf4f8,stroke-width:2px
+    classDef external fill:#211f3e,stroke:#9a86ff,color:#edf4f8,stroke-width:2px
+    class browser,explorer user
+    class routes,services,openapi app
+    class sqlite data
+    class ai external

@@ -1,9 +1,286 @@
 {% extends "base.html" %}
-{% block title %}Skill Gap Analysis — StudentPulse AI{% endblock %}{% block breadcrumb %}Skill Gap Analysis{% endblock %}
+{% block title %}Skill Gap Analysis — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Skill Gap Analysis{% endblock %}
 {% block content %}
-<section class="page-heading heading-between"><div><div class="eyebrow">A TRANSPARENT SKILL MATCH</div><h1>Skill gap analysis</h1><p>Compare your recorded skills against the target levels for your career pathway.</p></div><div class="score-chip"><span>READINESS</span><strong>{{ analysis.readiness }}%</strong></div></section>
-{% if not analysis.role %}<div class="card empty-wide"><div class="empty-state"><img class="empty-illustration" src="{{ url_for('static', filename='images/empty-career-path.svg') }}" alt="Career milestones waiting for a goal to connect them" loading="lazy" decoding="async"><strong>Choose a career goal first</strong><p>Your readiness score needs a target role to compare against.</p><a class="button button-primary" href="{{ url_for('main.career') }}">Choose career goal →</a></div></div>{% else %}
-<div class="card gap-explainer"><div class="gap-score"><strong>{{ analysis.readiness }}<small>%</small></strong><span>{{ analysis.role }}</span></div><div class="gap-copy"><span class="eyebrow">HOW THIS SCORE WORKS</span><h2>Clear math. No random scores.</h2><p>For each required skill, we divide your level by its target level, cap the result at 100%, then average the skill scores. Missing skills score 0. Beginner, Intermediate, and Advanced are levels 1, 2, and 3.</p><div class="formula">Readiness = average( min(your level ÷ target level, 1) × 100 )</div></div><img class="gap-illustration" src="{{ url_for('static', filename='images/skill-analytics.svg') }}" alt="Illustration of skill bars and a trend line complementing your saved gap analysis" loading="lazy" decoding="async"></div>
-<section class="analysis-layout"><div class="card"><div class="card-top"><div><span class="eyebrow">REQUIRED SKILLS</span><h2>Where you stand</h2></div><a class="subtle-link" href="{{ url_for('main.skills') }}">Edit skills ↗</a></div>{% if analysis.skills %}<div class="analysis-list">{% for item in analysis.skills %}<div class="analysis-row"><div class="analysis-main"><div class="analysis-title"><strong>{{ item.name }}</strong><span class="skill-status {{ item.status|lower }}">{{ item.status }}</span></div><p>{{ item.explanation }}</p>{% if item.evidence %}<small class="evidence-note">Evidence: {{ item.evidence }}</small>{% endif %}<div class="comparison"><span>Your level: {{ item.level_label }}</span><span>Target: {{ item.target_label }}</span></div><div class="progress-track thin"><i class="{{ item.status|lower }}" style="width:{{ item.score }}%"></i></div></div>{% if item.status != 'Strong' %}<span class="priority-pill {{ item.priority|lower }}">{{ item.priority }}</span>{% endif %}</div>{% endfor %}</div>{% else %}<p class="muted">No role requirements found. Choose another pathway.</p>{% endif %}</div>
-<aside class="card"><div class="card-top"><div><span class="eyebrow">PERSONALIZED NEXT STEPS</span><h2>Close the gaps</h2></div></div>{% for item in recommendations %}<div class="gap-recommendation"><div class="recommendation-top"><span class="priority-pill {{ item.priority|lower }}">{{ item.priority }}</span><span class="time-estimate">{{ item.minutes }} min</span></div><strong>{{ item.title }}</strong><p>{{ item.description }}</p><small>{{ item.reason }}</small>{% if item.resource %}<a class="resource-link" href="{{ item.resource }}" target="_blank" rel="noopener noreferrer">Find learning resources ↗</a>{% endif %}<span class="source-tag">{{ item.source }} suggestion</span></div>{% else %}<p class="muted">All required skills meet their target levels. Keep collecting evidence.</p>{% endfor %}</aside></section>{% endif %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">INTELLIGENCE MAP</span>
+    <h1>Skill gap analysis</h1>
+    <p>Inspect prerequisite relationships, compare current vs. target proficiency, and click any skill node to explore recommended actions.</p>
+  </div>
+  <div class="score-chip">
+    <span>READINESS</span>
+    <strong>{{ analysis.readiness }}%</strong>
+  </div>
+</section>
+
+{% if not analysis.role %}
+  <div class="empty-state">
+    <img class="empty-illustration" src="{{ url_for('static', filename='images/empty-career-path.svg') }}" alt="Career milestones waiting for a goal" loading="lazy">
+    <strong>Choose a career goal first</strong>
+    <p>Your skill dependency map and readiness score require a target career role.</p>
+    <a class="button button-primary" href="{{ url_for('main.career') }}">Explore career paths &rarr;</a>
+  </div>
+{% else %}
+<section class="gap-explainer">
+  <div class="gap-score">
+    <strong>{{ analysis.readiness }}%</strong>
+    <span>{{ analysis.role }}</span>
+  </div>
+  <div>
+    <span class="eyebrow">TRANSPARENT READINESS FORMULA</span>
+    <p class="muted" style="margin-top:4px;font-size:14px;">Each required skill is scored as your recorded level divided by the target level (capped at 100%), then averaged equally.</p>
+    <div class="formula">Readiness = avg( min(current_level / target_level, 1) &times; 100 )</div>
+  </div>
+</section>
+
+<section class="skill-map-workspace section-block">
+  <div class="skill-graph-stage">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+      <div>
+        <span class="eyebrow">INTERACTIVE DEPENDENCY GRAPH</span>
+        <h2 style="font-size:18px;">Click any skill node to inspect</h2>
+      </div>
+      <div style="display:flex;gap:14px;font-size:12.5px;color:var(--text-secondary);font-weight:500;">
+        <span><i class="status-dot strong"></i> Strong</span>
+        <span><i class="status-dot developing"></i> Developing</span>
+        <span><i class="status-dot missing"></i> Missing</span>
+      </div>
+    </div>
+    <svg id="skillGapSvg" class="skill-graph-svg" viewBox="0 0 760 360" role="img" aria-label="Interactive skill dependency graph"></svg>
+  </div>
+
+  <aside class="card skill-inspector-panel" id="skillInspector">
+    <span class="eyebrow">SKILL INSPECTOR</span>
+    <h2 id="inspectorTitle" style="margin-top:4px;font-size:21px;">Select a skill node</h2>
+    <div id="inspectorBadges" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"></div>
+    <p id="inspectorExplanation" class="muted" style="margin-top:10px;font-size:14px;">Click any node in the visual skill map to see prerequisites, proficiency gap, evidence, and next action.</p>
+
+    <div id="inspectorMeta" style="display:grid;gap:11px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);font-size:13.5px;" hidden>
+      <div style="display:flex;justify-content:space-between;">
+        <span class="muted">Current level</span>
+        <strong id="inspectorCurrent"></strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span class="muted">Target level</span>
+        <strong id="inspectorTarget"></strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:12px;">
+        <span class="muted">Prerequisites</span>
+        <span id="inspectorPrereqs" style="text-align:right;font-weight:600;"></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:12px;">
+        <span class="muted">Unlocks</span>
+        <span id="inspectorUnlocks" style="text-align:right;font-weight:600;"></span>
+      </div>
+      <div>
+        <span class="eyebrow">RECOMMENDED ACTIVITY</span>
+        <p id="inspectorActivity" style="margin-top:4px;color:var(--text-secondary);"></p>
+      </div>
+      <div>
+        <span class="eyebrow">EVIDENCE LINKS</span>
+        <div id="inspectorEvidence" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>
+      </div>
+      <form method="post" action="{{ url_for('main.growth_plan') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add">
+        <input type="hidden" name="title" id="inspectorTaskTitle" value="">
+        <input type="hidden" name="description" id="inspectorTaskDesc" value="">
+        <input type="hidden" name="skill_name" id="inspectorTaskSkill" value="">
+        <input type="hidden" name="priority" id="inspectorTaskPriority" value="High">
+        <input type="hidden" name="estimated_minutes" value="60">
+        <button class="button button-primary button-full" type="submit">Add practice task to Growth Plan +</button>
+      </form>
+    </div>
+  </aside>
+</section>
+
+<section class="assessment-layout section-block">
+  <div class="card">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow">CURRENT VS TARGET</span>
+        <h2>Required skills matrix</h2>
+      </div>
+      <a class="subtle-link" href="{{ url_for('main.skills') }}">Edit skills &rarr;</a>
+    </div>
+    <div style="display:grid;gap:12px;">
+      {% for item in analysis.skills %}
+      <article class="career-requirement" id="gap-skill-{{ loop.index }}">
+        <div class="career-requirement-head">
+          <div>
+            <strong>{{ item.name }}</strong>
+            <small>{{ item.explanation }}</small>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            {% if item.status != 'Strong' %}<span class="priority-pill {{ item.priority|lower }}">{{ item.priority }}</span>{% endif %}
+            <span class="skill-status {{ item.status|lower }}">{{ item.status }}</span>
+          </div>
+        </div>
+        <div class="career-requirement-foot">
+          <span>Your level: {{ item.level_label }}</span>
+          <span>Target: {{ item.target_label }} ({{ item.score|round(0)|int }}%)</span>
+        </div>
+        <div class="progress-track thin"><i class="{{ item.status|lower }}" style="width:{{ item.score }}%"></i></div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+
+  <aside class="card">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow">RECOMMENDED LEARNING SEQUENCE</span>
+        <h2>Close highest-impact gaps</h2>
+      </div>
+    </div>
+    {% for item in recommendations %}
+      <article class="career-requirement" style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span class="priority-pill {{ item.priority|lower }}">{{ item.priority }}</span>
+          <span class="muted" style="font-size:12.5px;">{{ item.minutes }} min · {{ item.source }}</span>
+        </div>
+        <strong style="display:block;margin-bottom:4px;">{{ item.title }}</strong>
+        <p class="muted" style="font-size:13.5px;">{{ item.description }}</p>
+        {% if item.resource %}
+          <a class="subtle-link" href="{{ item.resource }}" target="_blank" rel="noopener noreferrer" style="margin-top:8px;">Learning resources &nearr;</a>
+        {% endif %}
+      </article>
+    {% else %}
+      <p class="muted">All required skills meet their target levels. Keep recording projects and assessments.</p>
+    {% endfor %}
+  </aside>
+</section>
+
+<script id="skillGapGraphData" type="application/json">{{ skill_graph|tojson }}</script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const raw = document.getElementById("skillGapGraphData");
+  const svg = document.getElementById("skillGapSvg");
+  if (!raw || !svg) return;
+  const graph = JSON.parse(raw.textContent);
+  if (!graph.nodes.length) return;
+
+  const tiers = {0: [], 1: [], 2: []};
+  graph.nodes.forEach((n) => tiers[n.tier in tiers ? n.tier : 1].push(n));
+  const colX = {0: 36, 1: 288, 2: 540};
+  const nodeW = 186, nodeH = 64;
+  const pos = {};
+  Object.entries(tiers).forEach(([t, list]) => {
+    const gapY = Math.max(84, Math.floor(320 / Math.max(list.length, 1)));
+    const startY = Math.max(24, Math.floor((350 - list.length * gapY) / 2) + 12);
+    list.forEach((n, idx) => {
+      pos[n.name] = {x: colX[t], y: startY + idx * gapY};
+    });
+  });
+
+  const ns = "http://www.w3.org/2000/svg";
+  const defs = document.createElementNS(ns, "defs");
+  defs.innerHTML = `<marker id="arrowReady" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arrowPending" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/></marker>`;
+  svg.appendChild(defs);
+
+  graph.edges.forEach((e) => {
+    const a = pos[e.from], b = pos[e.to];
+    if (!a || !b) return;
+    const path = document.createElementNS(ns, "path");
+    const x1 = a.x + nodeW, y1 = a.y + nodeH / 2;
+    const x2 = b.x, y2 = b.y + nodeH / 2;
+    const cx = (x1 + x2) / 2;
+    path.setAttribute("d", `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", e.ready ? "#2563eb" : "#cbd5e1");
+    path.setAttribute("stroke-width", e.ready ? "2" : "1.6");
+    path.setAttribute("marker-end", e.ready ? "url(#arrowReady)" : "url(#arrowPending)");
+    svg.appendChild(path);
+  });
+
+  const statusColors = {
+    Strong: {fill: "#ecfdf5", stroke: "#10b981", title: "#065f46", sub: "#047857"},
+    Developing: {fill: "#eff6ff", stroke: "#3b82f6", title: "#1e3a8a", sub: "#1d4ed8"},
+    Missing: {fill: "#ffffff", stroke: "#cbd5e1", title: "#0f172a", sub: "#64748b"}
+  };
+
+  const selectNode = (node) => {
+    svg.querySelectorAll(".graph-node").forEach((el) => el.classList.toggle("is-selected", el.dataset.name === node.name));
+    document.getElementById("inspectorTitle").textContent = node.name;
+    document.getElementById("inspectorBadges").innerHTML =
+      `<span class="skill-status ${node.status.toLowerCase()}">${node.status}</span>` +
+      `<span class="priority-pill ${node.priority.toLowerCase()}">${node.priority} priority</span>`;
+    document.getElementById("inspectorExplanation").textContent = node.explanation;
+    document.getElementById("inspectorCurrent").textContent = `${node.level_label} (${node.score}%)`;
+    document.getElementById("inspectorTarget").textContent = node.target_label;
+    document.getElementById("inspectorPrereqs").textContent = node.prerequisites.length ? node.prerequisites.join(", ") : "Foundation skill";
+    document.getElementById("inspectorUnlocks").textContent = node.unlocks.length ? node.unlocks.join(", ") : "Core competency";
+    document.getElementById("inspectorActivity").textContent = node.recommended_activity;
+    const evWrap = document.getElementById("inspectorEvidence");
+    if (evWrap) {
+      evWrap.innerHTML = "";
+      if (node.sources && node.sources.length) {
+        node.sources.forEach((src) => {
+          const link = document.createElement("a");
+          link.className = "evidence-tags";
+          const href = src.type === "Project" ? "{{ url_for('main.projects') }}" : (src.type === "Certification" ? "{{ url_for('main.certifications') }}" : "{{ url_for('main.skills') }}");
+          link.href = href;
+          const tag = document.createElement("span");
+          tag.textContent = `${src.type}: ${src.label}`;
+          link.appendChild(tag);
+          evWrap.appendChild(link);
+        });
+      } else {
+        const emptyNote = document.createElement("span");
+        emptyNote.className = "muted";
+        emptyNote.style.fontSize = "12.5px";
+        emptyNote.textContent = "No linked project, certificate, or note evidence yet.";
+        evWrap.appendChild(emptyNote);
+      }
+    }
+    document.getElementById("inspectorTaskTitle").value = `Practice ${node.name} (${node.target_label} target)`;
+    document.getElementById("inspectorTaskDesc").value = node.recommended_activity;
+    document.getElementById("inspectorTaskSkill").value = node.name;
+    document.getElementById("inspectorTaskPriority").value = node.priority;
+    document.getElementById("inspectorMeta").hidden = false;
+  };
+
+  graph.nodes.forEach((node) => {
+    const p = pos[node.name];
+    const gEl = document.createElementNS(ns, "g");
+    gEl.setAttribute("class", "graph-node");
+    gEl.dataset.name = node.name;
+    const palette = statusColors[node.status] || statusColors.Missing;
+
+    const rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("x", p.x);
+    rect.setAttribute("y", p.y);
+    rect.setAttribute("width", nodeW);
+    rect.setAttribute("height", nodeH);
+    rect.setAttribute("rx", "11");
+    rect.setAttribute("fill", palette.fill);
+    rect.setAttribute("stroke", palette.stroke);
+    rect.setAttribute("stroke-width", "1.6");
+
+    const title = document.createElementNS(ns, "text");
+    title.setAttribute("x", p.x + 13);
+    title.setAttribute("y", p.y + 26);
+    title.setAttribute("fill", palette.title);
+    title.setAttribute("font-size", "13");
+    title.setAttribute("font-weight", "700");
+    title.textContent = node.name;
+
+    const sub = document.createElementNS(ns, "text");
+    sub.setAttribute("x", p.x + 13);
+    sub.setAttribute("y", p.y + 46);
+    sub.setAttribute("fill", palette.sub);
+    sub.setAttribute("font-size", "11");
+    sub.textContent = `${node.level_label} → ${node.target_label} (${node.score}%)`;
+
+    gEl.append(rect, title, sub);
+    gEl.addEventListener("click", () => selectNode(node));
+    svg.appendChild(gEl);
+  });
+
+  selectNode(graph.nodes[0]);
+});
+</script>
+{% endif %}
 {% endblock %}

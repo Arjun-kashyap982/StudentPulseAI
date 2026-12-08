@@ -1,7 +1,176 @@
 {% extends "base.html" %}
-{% block title %}Skills — StudentPulse AI{% endblock %}{% block breadcrumb %}Skills{% endblock %}
+{% from "_icons.html" import icon %}
+{% block title %}Skills Intelligence — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Skills{% endblock %}
 {% block content %}
-<section class="page-heading"><div><div class="eyebrow">EVIDENCE OF WHAT YOU CAN DO</div><h1>Skills</h1><p>Record your current proficiency and the evidence behind it. Keep levels honest and update them as you grow.</p></div></section>
-<div class="content-columns"><section class="card form-card"><div class="card-top"><div><span class="eyebrow">SKILL LIBRARY</span><h2>Your skills <span class="count-badge">{{ skills|length }}</span></h2></div></div>{% if skills %}<div class="skill-manage-list">{% for skill in skills %}<details class="skill-manage"><summary><span class="skill-name">{{ skill['name'] }}</span><span class="level-chip level-{{ skill['level'] }}">{{ labels[skill['level']] }}</span><span class="details-chevron">⌄</span></summary><form method="post" class="inline-edit"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="edit"><input type="hidden" name="skill_id" value="{{ skill['id'] }}"><label>Skill name<input name="name" value="{{ skill['name'] }}" maxlength="80" required></label><label>Proficiency<select name="level">{% for value, label in labels.items() %}<option value="{{ value }}" {% if skill['level']==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><label class="span-two">Evidence<textarea name="evidence" maxlength="500" rows="2" placeholder="A project, course, or task that supports this skill">{{ skill['evidence'] }}</textarea></label><button class="button button-small button-secondary" type="submit">Save changes</button></form><form method="post" action="{{ url_for('main.delete_skill', skill_id=skill['id']) }}" data-confirm="Remove {{ skill['name'] }} from your skills?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-danger" type="submit">Delete skill</button></form></details>{% endfor %}</div>{% else %}<div class="empty-state"><img class="empty-illustration" src="{{ url_for('static', filename='images/empty-skills-robot.svg') }}" alt="Friendly robot ready to guide your first skill entry" loading="lazy" decoding="async"><strong>No skills added yet</strong><p>Add a skill to start your gap analysis.</p></div>{% endif %}</section>
-<aside class="card form-card add-skill-card"><div class="card-top"><div><span class="eyebrow">ADD TO YOUR TOOLKIT</span><h2>Add a skill</h2></div></div><form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add"><label>Skill name<input name="name" maxlength="80" placeholder="e.g. Python" required></label><label>Proficiency<select name="level"><option value="1">Beginner</option><option value="2">Intermediate</option><option value="3">Advanced</option></select></label><label>Evidence<textarea name="evidence" maxlength="500" rows="4" placeholder="What have you built or practiced?"></textarea></label><button class="button button-primary" type="submit">Add skill <span>+</span></button></form><div class="level-guide"><strong>Level guide</strong><span><b>Beginner</b> — learning fundamentals</span><span><b>Intermediate</b> — can apply independently</span><span><b>Advanced</b> — can handle complex work</span></div></aside></div>
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">SKILL INTELLIGENCE</span>
+    <h1>Skills, evidence &amp; retention</h1>
+    <p>Track proficiency across role-required and general competencies, link project and assessment proof, and monitor practice recency.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-secondary" href="{{ url_for('main.gap_analysis') }}">Skill Gap Map &rarr;</a>
+    <button class="button button-primary" type="button" data-modal-open="#addSkillModal">{{ icon('plus', 15) }} Add skill</button>
+  </div>
+</section>
+
+<section class="skill-toolbar">
+  <div class="filter-pills" role="group" aria-label="Filter skills">
+    <button class="filter-pill is-active" type="button" data-filter-target="#skillLibrary" data-filter-value="all">All ({{ skills|length }})</button>
+    <button class="filter-pill" type="button" data-filter-target="#skillLibrary" data-filter-value="role">Role Required</button>
+    <button class="filter-pill" type="button" data-filter-target="#skillLibrary" data-filter-value="review">Review Due ({{ retention.due_count }})</button>
+    <button class="filter-pill" type="button" data-filter-target="#skillLibrary" data-filter-value="assessed">With Assessments</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span class="muted" style="font-size:12.5px;display:none;" id="rubricHint">1: Beginner · 2: Intermediate · 3: Advanced</span>
+    <input type="search" data-list-search="#skillLibrary" placeholder="Search skills…" aria-label="Search skills" style="max-width:240px;">
+  </div>
+</section>
+
+<section class="skill-grid-cards" id="skillLibrary" aria-label="Saved skills">
+  {% if skills %}
+    {% for skill in skills %}
+    {% set tags = ['all'] %}
+    {% if skill.role_match %}{% set _ = tags.append('role') %}{% endif %}
+    {% if skill.review_due or skill.retention_status in ['At Risk', 'Review Due'] %}{% set _ = tags.append('review') %}{% endif %}
+    {% if skill.assessments %}{% set _ = tags.append('assessed') %}{% endif %}
+    <article class="card skill-profile-card" id="skill-profile-{{ skill['id'] }}" data-search-text="{{ skill['name']|lower }}" data-filter-tags="{{ tags|join(',') }}">
+      <div class="skill-profile-top">
+        <div>
+          <span class="eyebrow">{{ 'ROLE REQUIRED · ' ~ skill.role_match.status|upper if skill.role_match else 'GENERAL SKILL' }}</span>
+          <h2 style="font-size:19px;margin-top:2px;">{{ skill['name'] }}</h2>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="badge {% if skill.retention_status in ['Fresh', 'Active'] %}badge-emerald{% elif skill.retention_status in ['Review Due', 'At Risk'] %}badge-amber{% else %}count-badge{% endif %}">{{ skill.retention_status }}</span>
+          <span class="level-chip level-{{ skill['level'] }}">{{ labels[skill['level']] }}</span>
+        </div>
+      </div>
+
+      {% if skill.role_match %}
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+          <span class="muted">Role target: {{ skill.role_match.target_label }}</span>
+          <strong class="tabular">{{ skill.role_match.score|round(0)|int }}%</strong>
+        </div>
+        <div class="progress-track thin"><i class="{{ skill.role_match.status|lower }}" style="width:{{ skill.role_match.score }}%"></i></div>
+      </div>
+      {% else %}
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+          <span class="muted">Proficiency indicator</span>
+          <strong class="tabular">{{ (skill['level'] / 3 * 100)|round(0)|int }}%</strong>
+        </div>
+        <div class="progress-track thin"><i class="developing" style="width:{{ (skill['level'] / 3 * 100)|round(0)|int }}%"></i></div>
+      </div>
+      {% endif %}
+
+      <div class="skill-meta-row">
+        <span><strong>Last practiced:</strong> {{ skill['last_practiced_on'] or 'Not logged yet' }}{% if skill.days_since_practice is not none %} ({{ skill.days_since_practice }}d ago){% endif %}</span>
+        {% if skill.assessments %}
+          <span><strong>Latest assessment:</strong> {{ skill.assessments[0]['score'] }}% ({{ skill.assessments[0]['title'] }})</span>
+        {% endif %}
+        {% if skill.linked_projects %}
+          <span><strong>Projects:</strong> {{ skill.linked_projects|map(attribute='name')|join(', ') }}</span>
+        {% endif %}
+      </div>
+
+      {% if skill['evidence'] %}
+        <p style="color:var(--text-secondary);font-size:13.5px;">{{ skill['evidence'] }}</p>
+      {% endif %}
+
+      <div class="skill-activity-tip">
+        <strong>Next activity:</strong> {{ skill.recommended_activity }}
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:12px;border-top:1px solid var(--border);">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="practice">
+          <input type="hidden" name="skill_id" value="{{ skill['id'] }}">
+          <button class="button button-small button-secondary" type="submit">Mark practiced today</button>
+        </form>
+
+        <details class="skill-details">
+          <summary>History &amp; edit</summary>
+          <div class="record-edit-form" style="min-width:260px;">
+            {% if skill.history %}
+            <div style="margin-bottom:14px;">
+              <span class="eyebrow">HISTORICAL IMPROVEMENT</span>
+              <ul class="career-timeline-list" style="margin-top:6px;">
+                {% for snapshot in skill.history %}
+                <li style="padding:6px 0;">
+                  <span class="timeline-point"></span>
+                  <div><strong>{{ labels[snapshot['level']] }}</strong><time>{{ snapshot['recorded_at'] }}</time></div>
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+
+            <form method="post" class="form-grid">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="edit">
+              <input type="hidden" name="skill_id" value="{{ skill['id'] }}">
+              <label>Skill name<input name="name" value="{{ skill['name'] }}" maxlength="80" required></label>
+              <label>Proficiency
+                <select name="level">
+                  {% for value, label in labels.items() %}
+                    <option value="{{ value }}" {% if skill['level']==value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label class="span-two">Evidence<textarea name="evidence" maxlength="500" rows="2">{{ skill['evidence'] }}</textarea></label>
+              <div class="span-two" style="display:flex;justify-content:space-between;align-items:center;">
+                <button class="button button-small button-primary" type="submit">Save changes</button>
+              </div>
+            </form>
+
+            <form method="post" action="{{ url_for('main.delete_skill', skill_id=skill['id']) }}" data-confirm="Remove {{ skill['name'] }} and its skill history?" style="margin-top:12px;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="text-danger" type="submit">Delete skill</button>
+            </form>
+          </div>
+        </details>
+      </div>
+    </article>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state" style="grid-column:1 / -1;">
+      <img class="empty-illustration" src="{{ url_for('static', filename='images/empty-skills-robot.svg') }}" alt="Guide ready to help you track your first skill" loading="lazy">
+      <strong>Your first skill starts here</strong>
+      <p>Add a skill and its current proficiency level, then attach project or assessment evidence as you learn.</p>
+      <button class="button button-primary" type="button" data-modal-open="#addSkillModal">Add your first skill</button>
+    </div>
+  {% endif %}
+  <p class="muted" id="skillSearchEmpty" data-filter-empty hidden style="grid-column:1 / -1;">No skills match your current filter.</p>
+</section>
+
+<!-- Add Skill Modal -->
+<dialog class="workspace-dialog" id="addSkillModal" aria-labelledby="addSkillTitle">
+  <div class="dialog-header">
+    <div>
+      <span class="eyebrow">ADD TO TOOLKIT</span>
+      <h2 id="addSkillTitle">Add a skill</h2>
+    </div>
+    <button class="icon-button" type="button" data-dialog-close aria-label="Close modal">×</button>
+  </div>
+  <form method="post" class="form-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="add">
+    <label>Skill name<input name="name" maxlength="80" placeholder="e.g. Python, SQL, Testing" required></label>
+    <label>Current proficiency
+      <select name="level">
+        <option value="1">Beginner — Fundamentals &amp; guided exercises</option>
+        <option value="2">Intermediate — Independent feature building</option>
+        <option value="3">Advanced — Architecture, testing &amp; optimization</option>
+      </select>
+    </label>
+    <label>Supporting evidence <small>(optional)</small><textarea name="evidence" maxlength="500" rows="3" placeholder="Project, coursework, or exercise"></textarea></label>
+    <div class="dialog-actions">
+      <button class="button button-secondary" type="button" data-dialog-close>Cancel</button>
+      <button class="button button-primary" type="submit">Add skill +</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}

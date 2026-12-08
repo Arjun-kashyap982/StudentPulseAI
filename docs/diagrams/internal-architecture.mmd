@@ -3,6 +3,9 @@ flowchart TB
     frontend["Frontend<br/>Jinja HTML · CSS · JavaScript<br/>Chart.js charts"]
 
     subgraph boundary["StudentPulse AI application boundary"]
+        restApi["REST API v1<br/>Read-only account data<br/>OpenAPI 3.1 + API Explorer"]
+        openapi["OpenAPI schema<br/>Public, no student data"]
+        assessmentHistory["Assessment log<br/>Student-entered score + confidence<br/>Account-scoped"]
         routes["Flask backend / routes<br/>Server-rendered pages + JSON AI routes<br/>Validation · CSRF · signed sessions · ownership checks"]
 
         subgraph services["Implemented application services"]
@@ -22,6 +25,11 @@ flowchart TB
     future["Not implemented in this release<br/>Predictive ML · resume analysis · quizzes<br/>LMS/course catalog · direct provider APIs"]
 
     student <-->|"Browser interaction"| frontend
+    frontend <-->|"Same-origin GET requests"| restApi
+    restApi --> routes
+    restApi --> openapi
+    routes --> assessmentHistory
+    assessmentHistory --> db
     frontend <-->|"HTTP forms, page responses<br/>and JSON AI requests"| routes
     routes --> services
     services <-->|"Account-scoped reads and writes"| db
@@ -37,6 +45,8 @@ flowchart TB
     classDef future fill:#101a25,stroke:#687f93,color:#91a4b7,stroke-dasharray:6 5
     class student,frontend user
     class routes app
+    class restApi,openapi app
+    class assessmentHistory module
     class auth,career,growth,portfolio,analytics,coach module
     class db data
     class ai,resourceSites external

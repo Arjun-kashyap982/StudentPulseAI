@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ report.student.name }} — Faculty Student Report{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('main.faculty_dashboard') }}">Faculty</a> / {{ report.student.name }}{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">INDIVIDUAL PROGRESS REPORT</span>
+    <h1>{{ report.student.name }}</h1>
+    <p>{{ report.student.email }}{% if report.profile.college %} · {{ report.profile.college }}{% endif %}{% if report.profile.degree %} · {{ report.profile.degree }}{% endif %}</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-secondary" href="{{ url_for('main.faculty_dashboard') }}">&larr; Cohort overview</a>
+    <a class="button button-primary" href="{{ url_for('main.faculty_export_student', student_id=report.student.id) }}">Export Student CSV &darr;</a>
+  </div>
+</section>
+
+<section class="kpi-strip" style="margin-top:0;margin-bottom:26px;">
+  <div class="kpi-cell">
+    <span class="eyebrow">TARGET PATHWAY</span>
+    <strong style="font-size:20px;">{{ report.analysis.role or 'Undeclared' }}</strong>
+    <small>Twin tier: {{ report.digital_twin.tier }}</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">READINESS</span>
+    <strong class="tabular">{{ report.analysis.readiness }}%</strong>
+    <small>{{ report.evidence_map.coverage_percent }}% evidence coverage</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">ASSESSMENTS</span>
+    <strong class="tabular">{{ report.assessment_average if report.assessment_average is not none else '—' }}{% if report.assessment_average is not none %}%{% endif %}</strong>
+    <small>{{ report.assessment_count }} recorded · {{ report.calibration.status }}</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">GROWTH PLAN</span>
+    <strong class="tabular">{{ report.completed }} / {{ report.tasks|length }}</strong>
+    <small>{{ report.overdue_tasks|length }} overdue · {{ report.streak.current }}d streak</small>
+  </div>
+</section>
+
+<div class="assessment-layout">
+  <div style="display:grid;gap:20px;">
+    <!-- Skill Gaps -->
+    <section class="card">
+      <div class="card-top">
+        <div><span class="eyebrow">SKILL GAP ANALYSIS</span><h2>Role requirements &amp; retention</h2></div>
+      </div>
+      {% if report.analysis.skills %}
+        <div style="display:grid;gap:10px;">
+          {% for sk in report.analysis.skills %}
+          <div class="career-requirement">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>{{ sk.name }}</strong>
+              <span class="skill-status {{ sk.status|lower }}">{{ sk.status }} ({{ sk.level_label }} / {{ sk.target_label }})</span>
+            </div>
+            <div class="progress-track thin" style="margin-top:8px;"><i class="{{ sk.status|lower }}" style="width:{{ sk.score }}%"></i></div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">Student has not selected a career goal yet.</p>
+      {% endif %}
+    </section>
+
+    <!-- Portfolio Projects -->
+    <section class="card">
+      <div class="card-top">
+        <div><span class="eyebrow">PORTFOLIO WORK</span><h2>Projects ({{ report.projects|length }})</h2></div>
+      </div>
+      {% for p in report.projects %}
+        <div class="career-requirement" style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>{{ p.name }}</strong>
+            <span class="badge badge-emerald">{{ p.status }}</span>
+          </div>
+          <p class="muted" style="font-size:13px;margin:6px 0;">{{ p.description }}</p>
+          {% if p.mentor_feedback %}
+            <div class="mentor-feedback-box"><strong>Saved feedback:</strong> {{ p.mentor_feedback }}</div>
+          {% endif %}
+        </div>
+      {% else %}
+        <p class="muted">No projects added yet.</p>
+      {% endfor %}
+    </section>
+
+    <!-- Feedback History -->
+    <section class="card">
+      <div class="card-top">
+        <div><span class="eyebrow">MENTORSHIP LOG</span><h2>Feedback sent to student</h2></div>
+      </div>
+      {% for fb in report.feedback_history %}
+        <div class="mentor-feedback-box" style="margin-bottom:10px;">
+          <strong>{{ fb.feedback_type }}{% if fb.target_title %} · {{ fb.target_title }}{% endif %}</strong>
+          <small class="muted" style="margin-left:8px;">{{ fb.created_at }}</small>
+          <p style="margin-top:4px;color:var(--text-primary);">{{ fb.message }}</p>
+        </div>
+      {% else %}
+        <p class="muted">No mentor feedback sent yet.</p>
+      {% endfor %}
+    </section>
+  </div>
+
+  <!-- Right Column: Mentor Actions -->
+  <aside style="display:grid;gap:20px;">
+    <section class="card">
+      <span class="eyebrow">MENTOR FEEDBACK</span>
+      <h2 style="margin:4px 0 12px;">Send feedback</h2>
+      <form method="post" action="{{ url_for('main.faculty_leave_feedback', student_id=report.student.id) }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Feedback category
+          <select name="feedback_type">
+            <option value="General">General Mentoring</option>
+            <option value="Project">Project Review</option>
+            <option value="Skill Gap">Skill Gap Guidance</option>
+            <option value="Intervention">Academic Intervention</option>
+          </select>
+        </label>
+        {% if report.projects %}
+        <label>Attach to project <small>(optional)</small>
+          <select name="project_id">
+            <option value="">General / non-project note</option>
+            {% for p in report.projects %}
+              <option value="{{ p.id }}">{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <label>Subject / topic <small>(optional)</small><input name="target_title" maxlength="120" placeholder="e.g. Testing fundamentals"></label>
+        <label>Feedback message<textarea name="message" maxlength="1000" rows="4" placeholder="Actionable encouragement or technical feedback…" required></textarea></label>
+        <button class="button button-primary" type="submit">Send mentor feedback &rarr;</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <span class="eyebrow">TASK ASSIGNMENT</span>
+      <h2 style="margin:4px 0 12px;">Assign growth task</h2>
+      <form method="post" action="{{ url_for('main.faculty_assign_task', student_id=report.student.id) }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Task title<input name="title" maxlength="120" placeholder="e.g. Add unit tests to Flask project" required></label>
+        <label>Instructions<textarea name="description" maxlength="500" rows="3" placeholder="What should the student complete?"></textarea></label>
+        <label>Skill focus<input name="skill_name" maxlength="80" placeholder="e.g. Testing"></label>
+        <div class="form-row">
+          <label>Priority
+            <select name="priority">
+              <option value="High" selected>High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </label>
+          <label>Est. minutes<input type="number" name="estimated_minutes" min="5" max="1440" value="60" required></label>
+        </div>
+        <label>Due date<input type="date" name="due_date" min="{{ today }}"></label>
+        <button class="button button-secondary" type="submit">Assign task to student +</button>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

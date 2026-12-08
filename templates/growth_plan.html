@@ -1,8 +1,255 @@
 {% extends "base.html" %}
-{% block title %}Growth Plan — StudentPulse AI{% endblock %}{% block breadcrumb %}Growth Plan{% endblock %}
+{% from "_icons.html" import icon %}
+{% block title %}Growth Plan — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Growth Plan{% endblock %}
 {% block content %}
-<section class="page-heading heading-between"><div><div class="eyebrow">YOUR NEXT STEPS</div><h1>Growth plan</h1><p>{% if profile['career_goal'] %}A practical plan for your {{ profile['career_goal'] }} pathway.{% else %}Choose a career goal to generate a starter plan, or add a task below.{% endif %}</p></div><div class="score-chip"><span>COMPLETE</span><strong>{{ tasks|selectattr('completed')|list|length }} / {{ tasks|length }}</strong></div></section>
-<section class="learning-banner" aria-label="Learning plan encouragement"><div><span class="eyebrow">SMALL STEPS, REAL MOMENTUM</span><h2>Learn it. Practice it. Make it yours.</h2><p>Your plan connects focused learning with hands-on work and evidence.</p></div><img src="{{ url_for('static', filename='images/growth-learning.svg') }}" alt="Open book with a growing plant representing learning and progress" loading="lazy" decoding="async"></section>
-<div class="plan-layout"><section class="card plan-list-card"><div class="card-top"><div><span class="eyebrow">TASK BOARD</span><h2>Keep moving forward</h2></div><span class="count-badge">{{ tasks|length }} tasks</span></div>{% if tasks %}<div class="plan-list">{% for task in tasks %}<article class="plan-task {% if task['completed'] %}is-complete{% endif %}"><form method="post" class="task-toggle-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="task_id" value="{{ task['id'] }}"><button class="check-button" type="submit" aria-label="{{ 'Reopen' if task['completed'] else 'Complete' }} {{ task['title'] }}">{% if task['completed'] %}✓{% endif %}</button></form><div class="plan-task-body"><div class="plan-task-title"><h3>{{ task['title'] }}</h3><span class="priority-pill {{ task['priority']|lower }}">{{ task['priority'] }}</span></div><p>{{ task['description'] }}</p><div class="task-meta"><span>◇ {{ task['skill_name'] or 'General growth' }}</span><span>◷ {{ task['estimated_minutes'] }} min</span>{% if task['due_date'] %}<span>Due {{ task['due_date'] }}</span>{% endif %}{% if task['role'] %}<span>{{ task['role'] }}</span>{% endif %}</div><details class="task-edit"><summary>Edit task</summary><form method="post" class="inline-edit task-edit-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="edit"><input type="hidden" name="task_id" value="{{ task['id'] }}"><label>Task title<input name="title" maxlength="120" value="{{ task['title'] }}" required></label><label>Priority<select name="priority">{% for priority in ['High','Medium','Low'] %}<option {% if task['priority']==priority %}selected{% endif %}>{{ priority }}</option>{% endfor %}</select></label><label class="span-two">Description<textarea name="description" maxlength="500" rows="2">{{ task['description'] }}</textarea></label><label>Connected skill<input name="skill_name" maxlength="80" value="{{ task['skill_name'] }}"></label><label>Estimate (minutes)<input name="estimated_minutes" type="number" min="5" max="1440" value="{{ task['estimated_minutes'] }}" required></label><label>Due date<input name="due_date" type="date" value="{{ task['due_date'] }}"></label><button class="button button-small button-secondary" type="submit">Save changes</button></form></details></div><form method="post" data-confirm="Remove this task from your growth plan?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="task_id" value="{{ task['id'] }}"><button class="icon-button" type="submit" aria-label="Delete task">×</button></form></article>{% endfor %}</div>{% else %}<div class="empty-state"><img class="empty-illustration" src="{{ url_for('static', filename='images/empty-career-path.svg') }}" alt="Milestones on a learning path ready for your first growth task" loading="lazy" decoding="async"><strong>Your plan is ready to begin</strong><p>Save a career goal to create a role-specific starter plan.</p><a href="{{ url_for('main.career') }}">Choose a career goal →</a></div>{% endif %}</section>
-<aside class="card form-card add-task-card"><div class="card-top"><div><span class="eyebrow">MAKE IT YOURS</span><h2>Add a task</h2></div></div><form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add"><label>Task title<input name="title" maxlength="120" placeholder="e.g. Finish a Python exercise" required></label><label>Description<textarea name="description" maxlength="500" rows="3" placeholder="What will you do?"></textarea></label><label>Connected skill<select name="skill_name"><option value="">General growth</option>{% for item in analysis.skills %}<option value="{{ item.name }}">{{ item.name }}</option>{% endfor %}</select></label><div class="form-row"><label>Priority<select name="priority"><option>High</option><option selected>Medium</option><option>Low</option></select></label><label>Estimate (minutes)<input name="estimated_minutes" type="number" min="5" max="1440" value="60" required></label></div><label>Due date<input name="due_date" type="date"></label><button class="button button-primary" type="submit">Add to plan <span>+</span></button></form><div class="aside-note">Tasks are saved to your account. Set an optional deadline, then mark tasks complete as you make progress.</div></aside></div>
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">PERSONAL LEARNING CENTER</span>
+    <h1>Growth plan</h1>
+    <p>{% if profile['career_goal'] %}Weekly goals, sequenced learning tasks, deadlines, and streaks for your {{ profile['career_goal'] }} pathway.{% else %}Choose a career goal to generate a starter plan, or create custom learning tasks below.{% endif %}</p>
+  </div>
+  <div class="heading-actions">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="adapt">
+      <button class="button button-secondary" type="submit">Auto-adapt plan from performance</button>
+    </form>
+    <a class="button button-ai" href="{{ url_for('main.ai_coach') }}">{{ icon('sparkles', 15) }} AI Plan Generator</a>
+  </div>
+</section>
+
+<section class="momentum-banner">
+  {% set done_count = tasks|selectattr('completed')|list|length %}
+  {% set total_count = tasks|length %}
+  {% set pct = (done_count / total_count * 100)|round(0)|int if total_count else 0 %}
+  <div class="momentum-stat">
+    <span class="eyebrow">COMPLETION ({{ pct }}%)</span>
+    <strong>{{ done_count }} / {{ total_count }}</strong>
+    <div class="progress-track thin" style="margin-top:8px;"><i style="width:{{ pct }}%"></i></div>
+  </div>
+  <div class="momentum-stat">
+    <span class="eyebrow">TODAY &amp; WEEKLY GOAL</span>
+    <strong>{{ streak.weekly_completed }} / {{ profile['weekly_task_goal'] }}</strong>
+    <small>{{ tasks|selectattr('due_date', 'equalto', today)|selectattr('completed', 'equalto', 0)|list|length }} due today</small>
+  </div>
+  <div class="momentum-stat">
+    <span class="eyebrow">STUDY STREAK</span>
+    <strong>{{ streak.current }} day{% if streak.current != 1 %}s{% endif %}</strong>
+    <small>Longest: {{ streak.longest }} days · {{ streak.active_days_30 }}d active (30d)</small>
+  </div>
+  <div class="momentum-stat">
+    <span class="eyebrow">RETENTION ALERTS</span>
+    <strong>{{ retention.due_count }}</strong>
+    <small>Skills due for revision</small>
+  </div>
+</section>
+
+<section class="card" style="display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:22px;padding:20px 24px;">
+  <div>
+    <span class="eyebrow">ADAPTIVE ENGINE &amp; WEEKLY GOAL ({{ profile['weekly_task_goal'] }} TASKS / 7D)</span>
+    <h2 style="font-size:18px;margin-top:4px;">Learn, practice, and recalibrate</h2>
+    <p class="muted" style="font-size:13.5px;margin-top:4px;">Click “Auto-adapt plan from performance” anytime to add targeted tasks for low assessment scores, decaying skills, or missing role foundations.</p>
+  </div>
+  <img src="{{ url_for('static', filename='images/growth-learning.svg') }}" alt="Open book with a growing plant representing learning and progress" loading="lazy" style="width:92px;height:auto;flex:0 0 auto;">
+</section>
+
+<nav class="analytics-tabs" role="tablist" aria-label="Growth plan views" data-view-tabs="growth" style="margin-bottom:20px;">
+  <button class="analytics-tab is-active" type="button" role="tab" aria-selected="true" data-view-tab="list">Task List</button>
+  <button class="analytics-tab" type="button" role="tab" aria-selected="false" data-view-tab="calendar">14-Day Learning Calendar</button>
+  <button class="analytics-tab" type="button" role="tab" aria-selected="false" data-view-tab="board">Priority Board</button>
+</nav>
+
+<div class="plan-layout">
+  <div>
+    <!-- View 1: Task List -->
+    <section class="card" data-view-panel="growth" data-view-key="list">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">TASK QUEUE</span>
+          <h2>Your action items</h2>
+        </div>
+        <span class="count-badge">{{ tasks|length }} tasks</span>
+      </div>
+      {% if tasks %}
+        <div class="plan-list">
+          {% for task in tasks %}
+          <article class="plan-task {% if task['completed'] %}is-complete{% endif %}">
+            <form method="post" class="task-toggle-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="toggle">
+              <input type="hidden" name="task_id" value="{{ task['id'] }}">
+              <button class="check-button" type="submit" aria-label="{{ 'Reopen' if task['completed'] else 'Complete' }} {{ task['title'] }}">{% if task['completed'] %}✓{% endif %}</button>
+            </form>
+            <div class="plan-task-body">
+              <div class="plan-task-title">
+                <h3>{{ task['title'] }}</h3>
+                <span class="priority-pill {{ task['priority']|lower }}">{{ task['priority'] }}</span>
+                {% if task['source'] in ['ai', 'adaptive', 'faculty'] %}
+                  <span class="source-tag">{{ task['source']|capitalize }}</span>
+                {% endif %}
+              </div>
+              <p>{{ task['description'] }}</p>
+              <div class="task-meta">
+                <span>{{ task['skill_name'] or 'General growth' }}</span>
+                <span>{{ task['estimated_minutes'] }} min</span>
+                {% if task['due_date'] %}<span>Due {{ task['due_date'] }}</span>{% endif %}
+                {% if task['role'] %}<span>{{ task['role'] }}</span>{% endif %}
+              </div>
+              <details class="task-edit">
+                <summary>Edit task</summary>
+                <form method="post" class="form-grid inline-edit">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="edit">
+                  <input type="hidden" name="task_id" value="{{ task['id'] }}">
+                  <label>Task title<input name="title" maxlength="120" value="{{ task['title'] }}" required></label>
+                  <label>Priority
+                    <select name="priority">
+                      {% for priority in ['High','Medium','Low'] %}
+                        <option {% if task['priority']==priority %}selected{% endif %}>{{ priority }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label class="span-two">Description<textarea name="description" maxlength="500" rows="2">{{ task['description'] }}</textarea></label>
+                  <label>Connected skill<input name="skill_name" maxlength="80" value="{{ task['skill_name'] }}"></label>
+                  <label>Estimate (min)<input name="estimated_minutes" type="number" min="5" max="1440" value="{{ task['estimated_minutes'] }}" required></label>
+                  <label>Due date<input name="due_date" type="date" value="{{ task['due_date'] }}"></label>
+                  <div style="display:flex;align-items:end;"><button class="button button-small button-secondary" type="submit">Save changes</button></div>
+                </form>
+              </details>
+            </div>
+            <form method="post" data-confirm="Remove this task from your growth plan?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="task_id" value="{{ task['id'] }}">
+              <button class="icon-button" type="submit" aria-label="Delete task">×</button>
+            </form>
+          </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <img class="empty-illustration" src="{{ url_for('static', filename='images/empty-career-path.svg') }}" alt="Milestones waiting for your first task" loading="lazy">
+          <strong>Your plan is ready to begin</strong>
+          <p>Save a career goal to create a starter plan or add your first task on the right.</p>
+          <a class="text-link" href="{{ url_for('main.career') }}">Choose a career goal &rarr;</a>
+        </div>
+      {% endif %}
+    </section>
+
+    <!-- View 2: 14-Day Learning Calendar -->
+    <section class="card" data-view-panel="growth" data-view-key="calendar" hidden>
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">LEARNING CALENDAR</span>
+          <h2>Next 14 days</h2>
+        </div>
+      </div>
+      <div class="calendar-grid-14">
+        {% for day in streak.calendar_days %}
+        <div class="calendar-day-cell {% if day.is_today %}is-today{% endif %}">
+          <div class="calendar-day-head">
+            <span>{{ day.weekday }}</span>
+            <strong>{{ day.day_num }} {{ day.month }}</strong>
+          </div>
+          {% for t in day.tasks %}
+            <span class="calendar-task-chip {% if t.completed %}done{% endif %}" title="{{ t.title }}">{{ t.title }}</span>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- View 3: Priority Board -->
+    <section class="card" data-view-panel="growth" data-view-key="board" hidden>
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">PRIORITY BOARD</span>
+          <h2>Tasks by urgency</h2>
+        </div>
+      </div>
+      <div class="priority-board-grid">
+        {% for p_level in ['High', 'Medium', 'Low'] %}
+        <div style="padding:14px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-md);">
+          <span class="priority-pill {{ p_level|lower }}" style="margin-bottom:10px;">{{ p_level }}</span>
+          {% for t in tasks if t['priority'] == p_level and not t['completed'] %}
+            <div style="display:flex;align-items:flex-start;gap:10px;padding:11px;margin-top:8px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow-sm);">
+              <form method="post" style="margin-top:2px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="toggle">
+                <input type="hidden" name="task_id" value="{{ t['id'] }}">
+                <button class="check-button" type="submit" aria-label="Complete {{ t['title'] }}"></button>
+              </form>
+              <div>
+                <strong style="font-size:13.5px;display:block;">{{ t['title'] }}</strong>
+                <small class="muted">{{ t['skill_name'] or 'General' }} · {{ t['estimated_minutes'] }}m{% if t['due_date'] %} · Due {{ t['due_date'] }}{% endif %}</small>
+              </div>
+            </div>
+          {% else %}
+            <p class="muted" style="font-size:12.5px;margin-top:8px;">No open {{ p_level|lower }} tasks.</p>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% if recommendations %}
+    <section class="card section-block">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">RECOMMENDED ACTIONS</span>
+          <h2>Suggested additions for your pathway</h2>
+        </div>
+        <a class="subtle-link" href="{{ url_for('main.gap_analysis') }}">View gap map &rarr;</a>
+      </div>
+      <div style="display:grid;gap:10px;">
+        {% for rec in recommendations[:3] %}
+        <div class="career-requirement" style="display:flex;justify-content:space-between;align-items:center;gap:14px;">
+          <div>
+            <strong>{{ rec.title }}</strong>
+            <small>{{ rec.description }} · {{ rec.minutes }} min</small>
+          </div>
+          <span class="priority-pill {{ rec.priority|lower }}">{{ rec.priority }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="card sticky-panel">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow">NEW MILESTONE</span>
+        <h2>Add a task</h2>
+      </div>
+    </div>
+    <form method="post" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="add">
+      <label>Task title<input name="title" maxlength="120" placeholder="e.g. Finish SQL joins practice" required></label>
+      <label>Description<textarea name="description" maxlength="500" rows="3" placeholder="Specific deliverable or study focus"></textarea></label>
+      <label>Connected skill
+        <select name="skill_name">
+          <option value="">General growth</option>
+          {% for item in analysis.skills %}
+            <option value="{{ item.name }}">{{ item.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="form-row">
+        <label>Priority
+          <select name="priority">
+            <option>High</option>
+            <option selected>Medium</option>
+            <option>Low</option>
+          </select>
+        </label>
+        <label>Estimate (min)<input name="estimated_minutes" type="number" min="5" max="1440" value="60" required></label>
+      </div>
+      <label>Due date<input name="due_date" type="date" min="{{ today }}"></label>
+      <button class="button button-primary" type="submit">Add to plan +</button>
+    </form>
+  </aside>
+</div>
 {% endblock %}

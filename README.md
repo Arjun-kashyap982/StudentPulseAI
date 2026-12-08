@@ -1,6 +1,37 @@
 # StudentPulse AI
 
-A beginner-friendly Flask and SQLite career-readiness companion. Students maintain a profile, select a role, record skill proficiency and evidence, understand skill gaps, and track a personalized growth plan.
+A Flask and SQLite career-readiness platform that helps students identify role-specific skill gaps, build evidence, follow a growth plan, and review progress through data-backed analytics.
+
+**GitHub repository:** <https://github.com/Arjun-kashyap982/StudentPulseAI>
+
+## AI Fundamentals Project Submission
+
+**Project title:** StudentPulse AI
+
+**Problem:** Students often need a clear, personalized answer to “What should I learn next?” for a chosen career role.
+
+**Solution:** StudentPulse AI converts a student's selected role, recorded proficiency, evidence, and assessment history into transparent readiness scores, prioritized skill gaps, recommended growth tasks, and visual progress analytics.
+
+**Technology stack:**
+
+- Python and Flask
+- SQLite
+- Jinja templates, HTML, CSS, and JavaScript
+- Chart.js for account-scoped visualizations
+- Optional OpenAI-compatible Chat Completions API
+
+**Main outputs:**
+
+- Role readiness and skill-gap reports
+- Data-backed dashboard and analytics
+- Personalized growth plans and project/certification evidence
+- Assessment history and readiness trend charts
+- REST API documentation and interactive API Explorer
+- Editable context and architecture diagrams
+
+**Repository contents:** complete source code, database initialization and migration logic, HTML/CSS/JavaScript assets, Mermaid and SVG architecture diagrams, documentation, and integration tests. Project report material is available in [docs/architecture.md](docs/architecture.md), with architecture sources in [docs/diagrams/](docs/diagrams/).
+
+**Viva-ready scope:** The implementation uses deterministic, rules-based scoring rather than a predictive machine-learning model. Optional AI features are limited to server-side coaching, growth-task generation, and explanations. No API key is stored in the browser or SQLite database.
 
 ## Run on Windows
 
@@ -14,7 +45,7 @@ A beginner-friendly Flask and SQLite career-readiness companion. Students mainta
    The script creates `.venv` and installs dependencies if needed. The first local startup generates a private `.env` secret key that is reused on later launches.
 3. Open <http://127.0.0.1:5000>.
 
-Flask creates `instance\studentpulse.sqlite3` and the clearly labeled demo account the first time the app starts. On login, **Keep me signed in on this device** creates a signed session cookie that lasts up to 30 days; uncheck it for a browser-session-only login. The `.env` secret is local-only and ignored by Git. Before deploying anywhere, set a private `SECRET_KEY` environment variable and turn off debug mode.
+In development, Flask creates `instance\studentpulse.sqlite3` and the clearly labeled demo accounts on first startup. On login, **Keep me signed in on this device** creates a signed session cookie that lasts up to 30 days; uncheck it for a browser-session-only login. The `.env` secret is local-only and ignored by Git. Production defaults disable debug mode, demo account seeding, and public faculty registration.
 
 To restore the demo profile, sign in as the demo account and choose **Settings → Reset demo data**, or run:
 
@@ -49,12 +80,19 @@ The demo profile name, certificate issuer, project URLs, and activity are explic
 - Skills CRUD, including edit and delete.
 - Transparent gap analysis with strong, developing, and missing skill categories.
 - Rules-based recommendations grounded in role requirements, recorded skills, and project evidence.
+- Skill proof map that connects role skills to profile evidence notes and exact mentions in project technologies or certification names. Matches are useful signals, not verification.
+- Private assessment log with score and confidence history, skill-focused trends, monthly performance charts, and assessment CRUD.
+- Database-backed analytics: skill and career-signal radar charts, activity area chart and heatmap, assessment trends, goal progress, and growth-plan completion.
+- Interactive what-if readiness simulator. Slider changes are client-side only and never update saved skill levels.
+- Optional AI analytics explanations based on limited score summaries; the provider key stays server-side.
 - Optional AI career-coach chat and AI-generated growth tasks, served by Flask and saved to SQLite.
 - Generated starter growth plans, editable custom tasks, priorities, estimates, completion tracking, and activity history.
 - Optional task deadlines, overdue/upcoming dashboard lists, editable weekly learning goals, and rolling seven-day completion tracking.
 - Add/edit/remove projects and certifications; profile data is used as career evidence.
 - Data-backed dashboard and analytics charts for skill alignment, task completion, and daily activity over the last seven days.
 - Data-derived milestone achievements and a System Architecture page explaining data flow and the optional AI boundary.
+- Session-protected, read-only REST API for readiness, portfolio, roadmap, and analytics data, documented with OpenAPI 3.1 and an interactive API Explorer.
+- Animated progress flow and architecture diagrams with reduced-motion support.
 - Responsive dark dashboard, status messages, confirmation dialogs, and empty states.
 - A labeled demo profile and reset workflow.
 
@@ -65,14 +103,16 @@ app.py                    Flask entry point
 run.bat                   One-click Windows setup and local launcher
 studentpulse/
   __init__.py             App factory, setup, and CLI command
-  db.py                   SQLite schema, role catalog, demo data, activity helpers
+  db.py                   SQLite schema, role catalog, assessments, demo data, activity helpers
   routes.py               Authentication and application routes
   ai.py                   Server-side AI provider client and growth-task validation
-  services.py             Readiness and recommendation calculations
-templates/                Reusable Jinja templates, including the architecture diagram
-docs/                     MCA project-report architecture notes and editable Mermaid diagrams
-static/css/style.css      Responsive dark UI
-static/js/app.js          Navigation, role selection, confirmations, flash behavior
+  services.py             Readiness, recommendations, analytics, and evidence-map calculations
+templates/                Reusable Jinja templates, assessment log, API Explorer, and diagrams
+docs/                     MCA report notes and editable Mermaid architecture/API diagrams
+static/css/style.css      Responsive premium UI, diagrams, and reduced-motion styles
+static/js/app.js          Navigation, reveal motion, role selection, confirmations, flash behavior
+static/js/api_explorer.js Same-origin REST API preview interactions
+static/js/analytics.js    Charts, hypothetical readiness simulator, and optional AI insights
 static/images/            Locally hosted, responsive career and empty-state SVG illustrations
 tests/test_app.py         Focused integration tests
 instance/                 Local SQLite database (created at runtime; not committed)
@@ -86,11 +126,23 @@ Each career pathway has a small, editable-in-code list of required skills and ta
 
 A missing skill has level 0 and therefore scores 0. Readiness is the arithmetic mean of the required-skill scores, rounded to the nearest whole percentage. A level above the target cannot earn more than 100% for that skill. A gap is **Strong** when the current level meets the target, **Developing** when it is present but below target, and **Missing** when it has not been recorded. A missing skill with a target of Intermediate or Advanced is marked High priority; other gaps are Medium. The gap page shows the reason each role skill matters.
 
-The dashboard and gap-analysis recommendations are transparent, deterministic rules. The optional AI Career Coach can answer questions using the student's selected role and role-skill levels, and generate 3–5 growth tasks saved to SQLite. To enable it, set `AI_API_KEY` in the server environment; `AI_BASE_URL` and `AI_MODEL` optionally select an OpenAI-compatible endpoint and model. The default model is `gpt-4o-mini`. The API key is never sent to the browser or stored in SQLite. AI calls send the selected career goal, skill names and levels, and (for chat) the chat messages; account identity, college, profile notes, and skill evidence are excluded. Review your provider's privacy and retention policies before enabling it. Without a configured key, the rest of the app continues to work and the coach displays setup guidance.
+The dashboard and gap-analysis recommendations are transparent, deterministic rules. The optional AI Career Coach can answer questions and generate validated growth tasks. Analytics also offers an optional AI explanation using the selected role, role-skill levels, assessment categories, scores, confidence ratings, and focused-skill trend labels. It excludes account identity, college, free-text notes, project text, and certificate details. To enable AI, set `AI_API_KEY` in the server environment; `AI_BASE_URL` and `AI_MODEL` optionally select an OpenAI-compatible endpoint and model. The API key is never sent to the browser or stored in SQLite. Review your provider's privacy and retention policies before enabling it. Without a configured key, saved-data analytics and all non-AI features continue to work.
 
 ## Pages
 
-Landing, registration, login, dashboard, profile, career goals, skills, skill gap analysis, growth plan, projects, certifications, progress & analytics, settings, and system architecture. Protected pages require login.
+Landing, registration, login, dashboard, profile, career goals, skills, skill gap analysis, growth plan, projects, certifications, assessment log, progress intelligence, API Explorer, settings, and system architecture. Protected pages require login.
+
+## REST API
+
+The read-only `/api/v1` endpoints use the signed-in StudentPulse session and return only the current account's data:
+
+- `GET /api/v1/readiness` returns role alignment, skill levels, recommendations, and the proof map.
+- `GET /api/v1/portfolio` returns saved projects and certifications.
+- `GET /api/v1/roadmap` returns growth tasks and weekly activity.
+- `GET /api/v1/analytics` returns chart-ready, account-scoped skill, activity, assessment, and goal aggregates.
+- `GET /api/v1/openapi.json` serves the OpenAPI 3.1 schema.
+
+Open **API Explorer** after signing in to try each endpoint. The OpenAPI document is public; student data endpoints return JSON `401` without a valid session. These v1 endpoints are read-only. The optional AI `POST` routes are documented separately and still require CSRF protection and server-side provider configuration.
 
 ## Context diagram and system architecture
 
@@ -112,11 +164,29 @@ Run the integration tests with:
 python -m unittest discover -s tests -v
 ```
 
+## Production deployment baseline
+
+The app currently uses SQLite; PostgreSQL is recommended for a real multi-user production service but is **not yet supported by this codebase**. Do not point `DATABASE_PATH` at a PostgreSQL URL. SQLite deployments need a persistent local disk and are best suited to a single application instance. Serverless `/tmp` storage is not durable.
+
+Set these private hosting environment variables before startup:
+
+```text
+APP_ENV=production
+SECRET_KEY=<at least 32 random characters; generate 64 with Python secrets.token_hex(32)>
+FLASK_DEBUG=0
+SEED_DEMO_DATA=0
+ALLOW_FACULTY_REGISTRATION=0
+DATABASE_PATH=<absolute path on persistent disk>
+TRUSTED_HOSTS=<your public hostname>
+```
+
+Production startup refuses a missing or short secret, forces debug off, disables sample/demo credentials, requires HTTPS cookies, and adds baseline security headers plus `/healthz` for a database readiness check. The app also caps request bodies at 2 MiB. Do not enable sample-data seeding or public faculty registration for real student accounts. Create faculty users from a trusted deployment console using `flask --app app create-faculty`; it prompts for credentials without echoing the password.
+
+Before accepting real student information, additionally configure managed backups and restore testing, TLS, monitoring/error alerts, and a privacy/retention policy. The present code still needs a PostgreSQL adapter and schema migration workflow before it can use PostgreSQL.
+
 ## Publish a demo on PythonAnywhere
 
-The public source repository is <https://github.com/Arjun-kashyap982/StudentPulseAI>. The app uses SQLite, so keep its database inside your persistent PythonAnywhere home directory; do not put it in a temporary directory.
-
-1. Create a PythonAnywhere account and add a manual web app using a supported Python version.
+1. Create a PythonAnywhere account and add a manual web app using a supported Python version. Treat this as a demo deployment, not a production service for real student records.
 2. In a Bash console, clone the repository and install dependencies in a virtual environment. Replace `python3.13` with the Python version selected for the web app:
 
    ```bash
@@ -130,14 +200,16 @@ The public source repository is <https://github.com/Arjun-kashyap982/StudentPuls
    ```
 
 3. Set the web app's virtualenv to `/home/YOUR_USERNAME/StudentPulseAI/.venv`.
-4. Open the WSGI configuration file from the Web tab. Replace its contents with `pythonanywhere_wsgi.py`, then set `STUDENTPULSE_PROJECT_DIR` to `/home/YOUR_USERNAME/StudentPulseAI` and set `SECRET_KEY` to the random value from step 2 before the `from app import app` line. Do not put that secret in this repository. Keep `APP_ENV` as `production`.
-5. Optionally add `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL` as private environment variables in the hosting service to enable the AI Career Coach. Reload the web app and open its PythonAnywhere URL. The SQLite database is created under the app's `instance/` folder and persists with the source checkout. The public demo login is `demo@studentpulse.ai` / `Demo1234!`; it is sample data and is intentionally not private.
+4. Open the WSGI configuration file from the Web tab. Replace its contents with `pythonanywhere_wsgi.py`, then set `STUDENTPULSE_PROJECT_DIR` to `/home/YOUR_USERNAME/StudentPulseAI`, set `APP_ENV=production`, and set a random `SECRET_KEY` before the `from app import app` line. Do not put that secret in this repository. Ensure `DATABASE_PATH` points to persistent storage if it is outside the checked-out project.
+5. Optionally add `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL` as private environment variables in the hosting service to enable the AI Career Coach. Reload the web app. Demo seeding is off in production by default; create a normal student account through registration. To use faculty features, provision faculty accounts from a trusted console with the `create-faculty` Flask command. Never use sample demo credentials for real data.
 
 The included WSGI entry point requires a production `SECRET_KEY`, enables secure session-cookie settings, and enables CSRF protection on form submissions. PythonAnywhere account setup and its current free/paid limits are managed by the hosting provider; review them before relying on the service for long-term data.
 
 ## Limitations and future work
 
 - The role catalog and skill targets are starter examples, not labor-market research or professional certification standards.
+- The proof map uses exact text mentions in saved skill notes, project technologies, and certification names; missing or incorrect wording can create false negatives or matches. It does not verify a skill or credential.
+- Assessment history is entered by the student; the app does not deliver quizzes or independently validate scores. Activity charts count saved account events, not study minutes.
 - Self-reported proficiency and evidence are not independently verified; scores are guidance, not hiring predictions.
 - Dashboard recommendations remain rules-based. AI-generated chat and growth tasks are clearly labeled; an external provider requires an API key and processes the limited context described above.
 - Chart.js and the typography are loaded from CDNs; data entry and server-rendered pages still work without those assets, but charts/fonts may not load offline.
