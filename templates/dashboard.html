@@ -36,9 +36,9 @@
       <svg viewBox="0 0 120 120" class="overview-gauge-svg" aria-hidden="true">
         <defs>
           <linearGradient id="overviewReadinessGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#a78bfa"/>
-            <stop offset="55%" stop-color="#7c3aed"/>
-            <stop offset="100%" stop-color="#4f46e5"/>
+            <stop offset="0%" stop-color="#A993F8"/>
+            <stop offset="55%" stop-color="#7656E8"/>
+            <stop offset="100%" stop-color="#5E43CE"/>
           </linearGradient>
         </defs>
         <circle class="overview-gauge-track" cx="60" cy="60" r="50"/>
@@ -393,8 +393,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const gridColor = styles.getPropertyValue("--border").trim() || "#e6e2f2";
   const surfaceColor = styles.getPropertyValue("--bg-surface").trim() || "#ffffff";
   const grad = ctx.createLinearGradient(0, 0, 0, 170);
-  grad.addColorStop(0, "rgba(124, 58, 237, 0.28)");
-  grad.addColorStop(1, "rgba(124, 58, 237, 0.0)");
+  grad.addColorStop(0, "rgba(118, 86, 232, 0.28)");
+  grad.addColorStop(1, "rgba(118, 86, 232, 0.0)");
   new Chart(raw, {
     type: "line",
     data: {
@@ -402,13 +402,13 @@ document.addEventListener("DOMContentLoaded", () => {
       datasets: [{
         label: "Tasks completed",
         data: d.counts,
-        borderColor: "#7c3aed",
+        borderColor: "#7656E8",
         backgroundColor: grad,
         fill: true,
         tension: 0.35,
         borderWidth: 2.5,
         pointRadius: 3.5,
-        pointBackgroundColor: "#a78bfa",
+        pointBackgroundColor: "#9E88F6",
         pointBorderColor: surfaceColor,
         pointBorderWidth: 1.5,
       }],

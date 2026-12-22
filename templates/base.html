@@ -4,15 +4,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#17152D">
   <title>{% block title %}StudentPulse AI{% endblock %}</title>
   <script>
     (() => {
       try {
         const saved = localStorage.getItem("studentpulse-theme");
-        const theme = saved === "dark" || saved === "light"
-          ? saved
-          : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        const theme = saved === "dark" || saved === "light" ? saved : "light";
         document.documentElement.dataset.theme = theme;
       } catch (_) {
         document.documentElement.dataset.theme = "light";

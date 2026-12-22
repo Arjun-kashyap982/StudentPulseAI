@@ -52,16 +52,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const css = getComputedStyle(document.documentElement);
     const isDark = document.documentElement.dataset.theme === "dark";
     const colors = {
-      cyan: "#a78bfa",
-      blue: "#7c3aed",
-      violet: "#4f46e5",
+      cyan: "#9E88F6",
+      blue: "#7656E8",
+      violet: "#5E43CE",
       emerald: "#10b981",
       amber: "#f59e0b",
       rose: "#ef4444",
-      muted: css.getPropertyValue("--text-muted").trim() || "#64748b",
-      grid: css.getPropertyValue("--border").trim() || "#e6e2f2",
-      labelDark: css.getPropertyValue("--text-secondary").trim() || "#1e293b",
-      surface: css.getPropertyValue("--bg-surface").trim() || (isDark ? "#11162a" : "#ffffff"),
+      muted: css.getPropertyValue("--text-muted").trim() || "#77718A",
+      grid: css.getPropertyValue("--border").trim() || "#E4DDF8",
+      labelDark: css.getPropertyValue("--text-secondary").trim() || "#292044",
+      surface: css.getPropertyValue("--bg-surface").trim() || (isDark ? "#17152D" : "#FFFFFF"),
     };
 
     Chart.defaults.color = colors.muted;

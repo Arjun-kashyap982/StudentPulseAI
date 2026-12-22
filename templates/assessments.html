@@ -196,13 +196,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const raw = document.getElementById("assessmentTrendData");
   if (!el || !raw || !window.Chart) return;
   const d = JSON.parse(raw.textContent);
+  const styles = getComputedStyle(document.documentElement);
+  const tickColor = styles.getPropertyValue("--text-muted").trim() || "#77718A";
+  const gridColor = styles.getPropertyValue("--border").trim() || "#E4DDF8";
   new Chart(el, {
     type: "line",
     data: {
       labels: d.labels,
       datasets: [
-        { label: "Actual Score (%)", data: d.scores, borderColor: "#2563eb", backgroundColor: "rgba(37, 99, 235, 0.12)", fill: true, tension: 0.3, borderWidth: 2.5 },
-        { label: "Confidence (%)", data: d.confidence, borderColor: "#7c3aed", borderDash: [5, 4], tension: 0.3, borderWidth: 2 }
+        { label: "Actual Score (%)", data: d.scores, borderColor: "#7656E8", backgroundColor: "rgba(118, 86, 232, 0.14)", fill: true, tension: 0.35, borderWidth: 2.5 },
+        { label: "Confidence (%)", data: d.confidence, borderColor: "#5E43CE", borderDash: [5, 4], tension: 0.35, borderWidth: 2 }
       ],
     },
     options: {
@@ -210,8 +213,8 @@ document.addEventListener("DOMContentLoaded", () => {
       maintainAspectRatio: false,
       plugins: { legend: { position: "bottom" } },
       scales: {
-        x: { grid: { display: false }, ticks: { color: "#64748b", font: { size: 11 } } },
-        y: { min: 0, max: 100, grid: { color: "#e2e8f0" }, ticks: { color: "#64748b", callback: (v) => v + "%" } },
+        x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
+        y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, callback: (v) => v + "%" } },
       },
     },
   });
