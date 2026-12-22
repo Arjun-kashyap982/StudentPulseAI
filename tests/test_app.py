@@ -2304,6 +2304,106 @@ class StudentPulseTestCase(unittest.TestCase):
         self.assertEqual(other.post(f"/mock-interview/{interview_id}/delete").status_code, 404)
         self.assertEqual(self.client.post(f"/mock-interview/{interview_id}/delete").status_code, 302)
 
+    def test_mock_interview_categories_rich_evaluation_and_fallback(self):
+        from urllib.error import HTTPError
+        from studentpulse.ai import ai_provider_status
+
+        self.login_demo()
+
+        # Unconfigured mode keeps warning visible and offers clearly labelled rules-based practice mode
+        page = self.client.get("/mock-interview")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"AI provider not configured", page.data)
+        self.assertIn(b"RULES-BASED PRACTICE MODE", page.data)
+        self.assertIn(b"NOT AI-GENERATED", page.data)
+        for cat in (b"Technical", b"HR", b"Project-based", b"DSA/Coding", b"Resume-based", b"Situational"):
+            self.assertIn(cat, page.data)
+        self.assertIn(b"mockProgressStrip", page.data)
+
+        # Provider status never exposes secret keys
+        self.app.config["AI_API_KEY"] = "super-secret-value-never-leak"
+        self.app.config["AI_BASE_URL"] = "https://generativelanguage.googleapis.com/v1beta/openai"
+        self.app.config["AI_MODEL"] = "gemini-2.0-flash"
+        with self.app.app_context():
+            status = ai_provider_status()
+        self.assertTrue(status["configured"])
+        self.assertIn("Google Gemini", status["provider_label"])
+        self.assertEqual(status["model"], "gemini-2.0-flash")
+        self.assertNotIn("super-secret-value-never-leak", json.dumps(status))
+
+        # Invalid category returns 400 on both endpoints
+        bad_q = self.client.post(
+            "/api/ai/mock-interview/question",
+            json={"category": "Random", "skill_focus": "Python", "difficulty": "Intermediate"},
+        )
+        self.assertEqual(bad_q.status_code, 400)
+        bad_e = self.client.post(
+            "/api/ai/mock-interview/evaluate",
+            json={
+                "category": "Random",
+                "question": "Explain Big-O notation.",
+                "answer": "It describes upper-bound growth.",
+                "difficulty": "Intermediate",
+            },
+        )
+        self.assertEqual(bad_e.status_code, 400)
+
+        # Valid category + rich evaluation payload returns score_out_of_10 and follow-up fields
+        with patch("studentpulse.routes.request_completion", return_value="When would you pick a heap over sorting for top-k queries?"):
+            q_res = self.client.post(
+                "/api/ai/mock-interview/question",
+                json={"category": "DSA/Coding", "skill_focus": "Python", "difficulty": "Intermediate"},
+            )
+        self.assertEqual(q_res.status_code, 200)
+        self.assertEqual(q_res.json["category"], "DSA/Coding")
+
+        rich_eval = json.dumps(
+            {
+                "score": 78,
+                "strengths": "Accurate time complexity comparison.",
+                "weaknesses": "Did not mention memory trade-off for small k.",
+                "improvements": "Add O(n log k) vs O(n log n) derivation.",
+                "feedback": "Good analytical answer with room to sharpen space analysis.",
+                "sample_answer": "Use a min-heap of size k for O(n log k) time and O(k) space when k << n.",
+                "follow_up_question": "How does quickselect compare on average and worst-case runtime?",
+            }
+        )
+        with patch("studentpulse.routes.request_completion", return_value=rich_eval):
+            ev_res = self.client.post(
+                "/api/ai/mock-interview/evaluate",
+                json={
+                    "category": "DSA/Coding",
+                    "question": "When would you pick a heap over sorting for top-k queries?",
+                    "answer": "A heap is faster when k is much smaller than n.",
+                    "skill_focus": "Python",
+                    "difficulty": "Intermediate",
+                    "record_assessment": False,
+                },
+            )
+        self.assertEqual(ev_res.status_code, 201)
+        self.assertEqual(ev_res.json["score_out_of_10"], 7.8)
+        self.assertEqual(ev_res.json["category"], "DSA/Coding")
+        self.assertIn("memory trade-off", ev_res.json["weaknesses"])
+        self.assertIn("min-heap", ev_res.json["sample_answer"])
+        self.assertIn("quickselect", ev_res.json["follow_up_question"])
+
+        # Invalid API key (HTTP 401 from provider) returns 503 and never leaks the key
+        http_401 = HTTPError(
+            url="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            code=401,
+            msg="Unauthorized",
+            hdrs=None,
+            fp=None,
+        )
+        with patch("studentpulse.ai.urlopen", side_effect=http_401):
+            err_res = self.client.post(
+                "/api/ai/mock-interview/question",
+                json={"category": "HR", "difficulty": "Beginner"},
+            )
+        self.assertEqual(err_res.status_code, 503)
+        self.assertNotIn("super-secret-value-never-leak", err_res.get_data(as_text=True))
+        self.assertIn("authentication failed", err_res.json["error"].lower())
+
 
 if __name__ == "__main__":
     unittest.main()

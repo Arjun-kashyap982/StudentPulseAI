@@ -7,9 +7,12 @@
   <div>
     <span class="eyebrow" style="color:var(--violet);">AI INTERVIEW PRACTICE</span>
     <h1>AI Mock Interview Studio</h1>
-    <p>Use the configured AI provider to generate technical questions and structured evaluations for your target pathway. Generated results are validated before they are shown or saved.</p>
+    <p>Generate tailored interview questions and structured evaluations for your target pathway using the configured AI provider. Generated results are validated before they are shown or saved.</p>
   </div>
   <div class="heading-actions">
+    <span class="badge {% if ai_configured %}badge-emerald{% else %}badge-amber{% endif %}" id="mockProviderBadge">
+      {% if ai_configured %}AI: {{ ai_status.provider_label }}{% if ai_status.model %} · {{ ai_status.model }}{% endif %}{% else %}AI: Not configured{% endif %}
+    </span>
     <div class="score-chip">
       <span>SESSIONS</span>
       <strong id="mockSessionsCount">{{ sessions|length }}</strong>
@@ -19,173 +22,323 @@
 </section>
 
 {% if not ai_configured %}
-<div class="ai-notice" role="status">{% if guest_mode %}Currently unavailable in Guest Demo Mode — AI question generation and evaluation require a server-side <code>AI_API_KEY</code>.{% else %}AI is not configured yet. Add <code>AI_API_KEY</code> on the server to generate questions and evaluate answers.{% endif %}</div>
+<div class="ai-notice" role="status">
+  {% if guest_mode %}
+    Currently unavailable in Guest Demo Mode — AI question generation and evaluation require a server-side <code>AI_API_KEY</code>.
+  {% else %}
+    <strong>AI provider not configured.</strong> Add <code>AI_API_KEY</code>, <code>AI_BASE_URL</code>, and <code>AI_MODEL</code> in your server environment (local <code>.env</code> or Vercel Environment Variables) to enable live AI question generation and answer evaluation. Supports OpenAI and Google Gemini (OpenAI-compatible endpoint). You can still practice below with the clearly labelled <strong>Rules-Based Practice Mode</strong> (not AI-generated).
+  {% endif %}
+</div>
 {% endif %}
 
 <div class="assessment-layout">
   <!-- Left: Interactive Interview Studio -->
-  <section class="card">
-    <div class="card-top">
-      <div>
-        <span class="eyebrow" style="color:var(--violet);">{{ icon('sparkles', 12) }} LIVE PRACTICE SESSION</span>
-        <h2>{{ analysis.role or 'Software Developer' }} interview</h2>
+  <div style="display:grid;gap:18px;align-content:start;">
+    <section class="card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow" style="color:var(--violet);">{{ icon('sparkles', 12) }} LIVE AI PRACTICE SESSION</span>
+          <h2>{{ analysis.role or 'Software Developer' }} interview</h2>
+        </div>
+        <span class="source-tag">{{ analysis.readiness }}% readiness</span>
       </div>
-      <span class="source-tag">{{ analysis.readiness }}% readiness</span>
-    </div>
 
-    <div class="form-row" style="margin-bottom:16px;">
-      <label>Skill focus
-        <select id="mockSkillFocus">
-          <option value="">General {{ analysis.role or 'role' }} fundamentals</option>
-          {% for sk in skill_options %}
-            <option value="{{ sk }}">{{ sk }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Difficulty
-        <select id="mockDifficulty">
-          <option value="Beginner">Beginner</option>
-          <option value="Intermediate" selected>Intermediate</option>
-          <option value="Advanced">Advanced</option>
-        </select>
-      </label>
-    </div>
-
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px;">
-      <button class="button button-ai" id="generateMockQuestion" type="button" {% if not ai_configured %}disabled{% endif %}>{{ icon('sparkles', 15) }} Generate question</button>
-      <span class="muted" id="mockQuestionStatus" role="status" style="font-size:13px;"></span>
-    </div>
-
-    <div id="mockQuestionBox" class="career-requirement" style="margin-bottom:18px;">
-      <span class="eyebrow">INTERVIEW PROMPT</span>
-      <p id="mockQuestionText" style="margin-top:6px;font-size:15px;font-weight:600;color:var(--text-primary);">
-        {% if ai_configured %}Click "Generate question" above to request a question from the configured AI provider.{% else %}Question generation and evaluation are unavailable until the server has a valid AI provider configuration.{% endif %}
-      </p>
-    </div>
-
-    <form id="mockEvaluateForm" class="form-stack">
-      <input type="hidden" id="mockCsrfToken" value="{{ csrf_token() }}">
-      <label>Your answer
-        <textarea id="mockAnswerInput" rows="5" maxlength="3000" placeholder="Write your explanation clearly, covering trade-offs, edge cases, and concrete examples…" required {% if not ai_configured %}disabled{% endif %}></textarea>
-      </label>
-      <label class="toggle-field">
-        <input type="checkbox" id="mockRecordAssessment" checked>
-        <span>
-          <strong>Also log score to Assessments</strong>
-          <small style="display:block;margin-top:2px;">Saves an Interview entry in your Assessment Log so it updates your score trends and Digital Twin.</small>
-        </span>
-      </label>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <button class="button button-primary" id="submitMockEvaluation" type="submit" {% if not ai_configured %}disabled{% endif %}>Evaluate answer &rarr;</button>
-        <span class="muted" id="mockEvalStatus" role="status" style="font-size:13px;"></span>
+      <div class="form-row" style="margin-bottom:16px;grid-template-columns:1fr 1fr;gap:12px;">
+        <label>Category
+          <select id="mockCategory">
+            {% for cat in interview_categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Difficulty
+          <select id="mockDifficulty">
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate" selected>Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </label>
+        <label style="grid-column:1 / -1;">Skill focus
+          <select id="mockSkillFocus">
+            <option value="">General {{ analysis.role or 'role' }} fundamentals</option>
+            {% for sk in skill_options %}
+              <option value="{{ sk }}">{{ sk }}</option>
+            {% endfor %}
+          </select>
+        </label>
       </div>
-    </form>
 
-    <div id="mockEvalResult" class="ai-generated-insight" hidden style="margin-top:18px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <span class="eyebrow" style="color:var(--violet);">EVALUATION SCORECARD</span>
-        <span class="badge badge-blue" id="mockScoreBadge" style="font-size:14px;"></span>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px;">
+        <button class="button button-ai" id="generateMockQuestion" type="button" {% if not ai_configured %}disabled{% endif %}>{{ icon('sparkles', 15) }} Generate question</button>
+        <button class="button button-secondary" id="retryMockQuestion" type="button" hidden>Retry</button>
+        <span class="muted" id="mockQuestionStatus" role="status" style="font-size:13px;"></span>
       </div>
-      <div id="mockStrengths" style="margin-bottom:8px;"></div>
-      <div id="mockImprovements" style="margin-bottom:8px;"></div>
-      <div id="mockFeedback"></div>
-    </div>
-  </section>
 
-  <!-- Right: Saved Interview History -->
-  <aside class="card">
-    <div class="card-top">
-      <div>
-        <span class="eyebrow">PERSISTED HISTORY</span>
-        <h2>Past mock interviews</h2>
+      <div id="mockQuestionBox" class="career-requirement" style="margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="eyebrow">INTERVIEW PROMPT</span>
+          <span class="badge badge-blue" id="mockActiveCategoryBadge" hidden></span>
+        </div>
+        <p id="mockQuestionText" style="margin-top:6px;font-size:15px;font-weight:600;color:var(--text-primary);">
+          {% if ai_configured %}Click "Generate question" above to request a tailored question from {{ ai_status.provider_label }}.{% else %}Question generation and evaluation are unavailable until the server has a valid AI provider configuration.{% endif %}
+        </p>
       </div>
-      <span class="count-badge" id="mockSavedCount">{{ sessions|length }} saved</span>
-    </div>
-    <div id="mockHistoryList" style="display:grid;gap:12px;">
-      {% for s in sessions %}
-      <article class="career-requirement">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-          <div>
-            <span class="badge badge-blue">{{ s['difficulty'] }}</span>
-            {% if s['skill_focus'] %}<span class="count-badge">{{ s['skill_focus'] }}</span>{% endif %}
-            <strong style="display:block;margin-top:6px;font-size:14px;">{{ s['question'] }}</strong>
-          </div>
+
+      <form id="mockEvaluateForm" class="form-stack">
+        <input type="hidden" id="mockCsrfToken" value="{{ csrf_token() }}">
+        <label>Your answer
+          <textarea id="mockAnswerInput" rows="5" maxlength="3000" placeholder="Write your explanation clearly, covering trade-offs, edge cases, and concrete examples…" required {% if not ai_configured %}disabled{% endif %}></textarea>
+        </label>
+        <label class="toggle-field">
+          <input type="checkbox" id="mockRecordAssessment" checked {% if not ai_configured %}disabled{% endif %}>
+          <span>
+            <strong>Also log score to Assessments</strong>
+            <small style="display:block;margin-top:2px;">Saves an Interview entry in your Assessment Log so it updates your score trends and Digital Twin.</small>
+          </span>
+        </label>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+          <button class="button button-primary" id="submitMockEvaluation" type="submit" {% if not ai_configured %}disabled{% endif %}>Evaluate answer &rarr;</button>
+          <button class="button button-secondary" id="retryMockEvaluation" type="button" hidden>Retry evaluation</button>
+          <span class="muted" id="mockEvalStatus" role="status" style="font-size:13px;"></span>
+        </div>
+      </form>
+
+      <div id="mockEvalResult" class="ai-generated-insight" hidden style="margin-top:18px;display:grid;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span class="eyebrow" style="color:var(--violet);">AI EVALUATION SCORECARD</span>
           <div style="display:flex;align-items:center;gap:8px;">
-            {% if s['score'] is not none %}
-              <span class="badge {% if s['score'] >= 75 %}badge-emerald{% elif s['score'] >= 55 %}badge-amber{% else %}badge-rose{% endif %}">{{ s['score'] }}%</span>
-            {% endif %}
-            <form method="post" action="{{ url_for('main.delete_mock_interview', interview_id=s['id']) }}" data-confirm="Delete this mock interview session?">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="icon-button" type="submit" aria-label="Delete session">×</button>
-            </form>
+            <span class="badge badge-blue" id="mockEvalCategoryBadge" hidden></span>
+            <span class="badge badge-blue" id="mockScoreBadge" style="font-size:14px;"></span>
           </div>
         </div>
-        {% if s['ai_feedback'] %}
-          <details class="record-edit">
-            <summary>View answer &amp; feedback</summary>
-            <div class="record-edit-form" style="font-size:13px;">
-              <p><strong>Your answer:</strong> {{ s['student_answer'] }}</p>
-              <p style="margin-top:8px;white-space:pre-line;"><strong>Feedback:</strong> {{ s['ai_feedback'] }}</p>
+        <div id="mockStrengths"></div>
+        <div id="mockWeaknesses"></div>
+        <div id="mockImprovements"></div>
+        <div id="mockFeedback" style="white-space:pre-line;"></div>
+        <div id="mockSampleAnswer" class="career-requirement" hidden style="margin-top:4px;font-size:13px;"></div>
+        <div id="mockFollowUpBox" class="career-requirement" hidden style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;font-size:13px;">
+          <div id="mockFollowUpText" style="flex:1;min-width:200px;"></div>
+          <button class="button button-secondary" id="practiceFollowUpBtn" type="button" style="white-space:nowrap;">Practice follow-up &rarr;</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Right: Rules-Based Practice Fallback + Saved Interview History -->
+  <div style="display:grid;gap:18px;align-content:start;">
+    {% if not ai_configured and not guest_mode %}
+    <!-- Rules-Based Practice Mode (explicitly NOT AI-generated) -->
+    <section class="card" id="rulesPracticeCard" aria-labelledby="rulesPracticeHeading">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow" style="color:var(--text-secondary);">RULES-BASED PRACTICE MODE · NOT AI-GENERATED</span>
+          <h2 id="rulesPracticeHeading">Self-guided interview rehearsal</h2>
+        </div>
+        <span class="badge badge-amber">Static prompt bank</span>
+      </div>
+      <p class="muted" style="font-size:13px;margin-bottom:14px;">
+        Because no live AI provider is configured, these prompts come from a curated static bank for your target role (<strong>{{ analysis.role or 'Software Developer' }}</strong>). No AI model is called and no automated score is generated—use the checklist below to self-review your response.
+      </p>
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">
+          Practice category
+          <select id="practiceCategorySelect" style="min-width:150px;">
+            {% for cat in interview_categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="button button-secondary" id="nextPracticePrompt" type="button">Next practice question &rarr;</button>
+      </div>
+
+      <div class="career-requirement" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="eyebrow">STATIC PRACTICE PROMPT</span>
+          <span class="count-badge" id="practicePromptMeta">Technical · 1 / 2</span>
+        </div>
+        <p id="practicePromptText" style="margin-top:6px;font-size:15px;font-weight:600;color:var(--text-primary);"></p>
+      </div>
+
+      <label class="form-stack" style="margin-bottom:14px;">
+        <span style="font-size:13px;font-weight:600;">Scratchpad (local only, not saved or AI-scored)</span>
+        <textarea id="practiceScratchpad" rows="3" placeholder="Draft your response here and check off each criterion below as you review it…"></textarea>
+      </label>
+
+      <div class="career-requirement">
+        <span class="eyebrow">SELF-REVIEW CHECKLIST</span>
+        <ul style="list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px;font-size:13px;">
+          <li><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" class="practice-check"> Directly answered the prompt with clear structure (or STAR for HR/situational)</label></li>
+          <li><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" class="practice-check"> Explained technical concepts accurately using correct terminology</label></li>
+          <li><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" class="practice-check"> Covered trade-offs, edge cases, or time/space complexity where relevant</label></li>
+          <li><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" class="practice-check"> Included a concrete example from a project, coursework, or experience</label></li>
+        </ul>
+        <p class="muted" id="practiceChecklistStatus" style="font-size:12px;margin-top:8px;">Self-check: 0 / 4 items reviewed (manual self-assessment, not an AI score).</p>
+      </div>
+    </section>
+    {% endif %}
+
+    <aside class="card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">PERSISTED HISTORY</span>
+          <h2>Past mock interviews</h2>
+        </div>
+        <span class="count-badge" id="mockSavedCount">{{ sessions|length }} saved</span>
+      </div>
+      <div id="mockProgressStrip" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;">
+        <div class="career-requirement" style="padding:10px 12px;">
+          <span class="eyebrow">SCORED</span>
+          <strong class="tabular" id="mockScoredCount" style="display:block;font-size:18px;margin-top:2px;">{{ progress_stats.scored_count if progress_stats else 0 }}</strong>
+        </div>
+        <div class="career-requirement" style="padding:10px 12px;">
+          <span class="eyebrow">AVG SCORE</span>
+          <strong class="tabular" id="mockAvgScore" style="display:block;font-size:18px;margin-top:2px;">{% if progress_stats and progress_stats.avg_score is not none %}{{ progress_stats.avg_score }}%{% else %}—{% endif %}</strong>
+        </div>
+        <div class="career-requirement" style="padding:10px 12px;">
+          <span class="eyebrow">BEST</span>
+          <strong class="tabular" id="mockBestScore" style="display:block;font-size:18px;margin-top:2px;">{% if progress_stats and progress_stats.best_score is not none %}{{ progress_stats.best_score }}%{% else %}—{% endif %}</strong>
+        </div>
+      </div>
+      <div id="mockHistoryList" style="display:grid;gap:12px;">
+        {% for s in sessions %}
+        <article class="career-requirement">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+            <div>
+              <span class="badge badge-blue">{{ s['difficulty'] }}</span>
+              {% if s['skill_focus'] %}<span class="count-badge">{{ s['skill_focus'] }}</span>{% endif %}
+              <strong style="display:block;margin-top:6px;font-size:14px;">{{ s['question'] }}</strong>
             </div>
-          </details>
-        {% endif %}
-      </article>
-      {% endfor %}
-    </div>
-    <div class="empty-state" id="mockHistoryEmpty" {% if sessions %}hidden{% endif %}>
-      <strong>No mock interviews recorded yet</strong>
-      <p>Generate a question on the left, submit your response, and your AI evaluation and score will be saved here.</p>
-    </div>
-  </aside>
+            <div style="display:flex;align-items:center;gap:8px;">
+              {% if s['score'] is not none %}
+                <span class="badge {% if s['score'] >= 75 %}badge-emerald{% elif s['score'] >= 55 %}badge-amber{% else %}badge-rose{% endif %}">{{ s['score'] }}%</span>
+              {% endif %}
+              <form method="post" action="{{ url_for('main.delete_mock_interview', interview_id=s['id']) }}" data-confirm="Delete this mock interview session?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="icon-button" type="submit" aria-label="Delete session">×</button>
+              </form>
+            </div>
+          </div>
+          {% if s['ai_feedback'] %}
+            <details class="record-edit">
+              <summary>View answer &amp; feedback</summary>
+              <div class="record-edit-form" style="font-size:13px;">
+                <p><strong>Your answer:</strong> {{ s['student_answer'] }}</p>
+                <p style="margin-top:8px;white-space:pre-line;"><strong>Feedback:</strong> {{ s['ai_feedback'] }}</p>
+              </div>
+            </details>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      <div class="empty-state" id="mockHistoryEmpty" {% if sessions %}hidden{% endif %}>
+        <strong>No mock interviews recorded yet</strong>
+        <p>Generate a question on the left, submit your response, and your AI evaluation and score will be saved here.</p>
+      </div>
+    </aside>
+  </div>
 </div>
 
 <script>
 document.addEventListener("DOMContentLoaded", () => {
   const genBtn = document.getElementById("generateMockQuestion");
+  const retryQBtn = document.getElementById("retryMockQuestion");
   const evalForm = document.getElementById("mockEvaluateForm");
   const csrf = document.getElementById("mockCsrfToken")?.value || "";
+  const catEl = document.getElementById("mockCategory");
   const skillEl = document.getElementById("mockSkillFocus");
   const diffEl = document.getElementById("mockDifficulty");
   const qStatus = document.getElementById("mockQuestionStatus");
   const qText = document.getElementById("mockQuestionText");
+  const activeCatBadge = document.getElementById("mockActiveCategoryBadge");
   const answerEl = document.getElementById("mockAnswerInput");
   const evalStatus = document.getElementById("mockEvalStatus");
   const evalBox = document.getElementById("mockEvalResult");
   const evalBtn = document.getElementById("submitMockEvaluation");
+  const retryEvalBtn = document.getElementById("retryMockEvaluation");
+  const followUpBox = document.getElementById("mockFollowUpBox");
+  const followUpText = document.getElementById("mockFollowUpText");
+  const practiceFollowUpBtn = document.getElementById("practiceFollowUpBtn");
+  const sampleAnswerEl = document.getElementById("mockSampleAnswer");
+  const evalCatBadge = document.getElementById("mockEvalCategoryBadge");
   let activeQuestion = "";
+  let activeCategory = catEl?.value || "Technical";
+  let lastFollowUp = "";
 
-  genBtn?.addEventListener("click", async () => {
+  const setActiveQuestion = (question, category) => {
+    activeQuestion = question;
+    activeCategory = category || catEl?.value || "Technical";
+    if (qText) qText.textContent = question;
+    if (activeCatBadge) {
+      activeCatBadge.textContent = activeCategory;
+      activeCatBadge.hidden = false;
+    }
+  };
+
+  const renderLabeledText = (id, label, value) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!value) {
+      el.replaceChildren();
+      el.hidden = true;
+      return;
+    }
+    const strong = document.createElement("strong");
+    strong.textContent = label + ":";
+    el.replaceChildren(strong, document.createTextNode(" " + value));
+    el.hidden = false;
+  };
+
+  const requestQuestion = async () => {
+    if (!genBtn) return;
     genBtn.disabled = true;
-    if (qStatus) qStatus.textContent = "Generating role-aligned question…";
+    if (retryQBtn) retryQBtn.hidden = true;
+    if (qStatus) {
+      qStatus.style.color = "";
+      qStatus.textContent = "Generating tailored question…";
+    }
     try {
       const res = await fetch("/api/ai/mock-interview/question", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
-        body: JSON.stringify({ skill_focus: skillEl.value, difficulty: diffEl.value }),
+        body: JSON.stringify({
+          category: catEl?.value || "Technical",
+          skill_focus: skillEl?.value || "",
+          difficulty: diffEl?.value || "Intermediate",
+        }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Failed to generate question.");
-      activeQuestion = data.question;
-      qText.textContent = data.question;
-      if (qStatus) qStatus.textContent = `${data.role} · ${data.difficulty}`;
-      evalBox.hidden = true;
+      setActiveQuestion(data.question, data.category);
+      if (qStatus) qStatus.textContent = `${data.category} · ${data.role} · ${data.difficulty}`;
+      if (evalBox) evalBox.hidden = true;
     } catch (err) {
-      if (qStatus) qStatus.textContent = err.message;
+      if (qStatus) {
+        qStatus.style.color = "var(--rose, #f43f5e)";
+        qStatus.textContent = err.message || "Could not reach the AI provider.";
+      }
+      if (retryQBtn) retryQBtn.hidden = false;
     } finally {
       genBtn.disabled = false;
     }
-  });
+  };
 
-  evalForm?.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  genBtn?.addEventListener("click", requestQuestion);
+  retryQBtn?.addEventListener("click", requestQuestion);
+
+  const submitEvaluation = async () => {
     if (!activeQuestion) {
       if (evalStatus) evalStatus.textContent = "Generate an interview question first.";
       return;
     }
-    const answer = answerEl.value.trim();
+    const answer = answerEl?.value.trim() || "";
     if (!answer) return;
-    evalBtn.disabled = true;
-    if (evalStatus) evalStatus.textContent = "Evaluating your response…";
+    if (evalBtn) evalBtn.disabled = true;
+    if (retryEvalBtn) retryEvalBtn.hidden = true;
+    if (evalStatus) {
+      evalStatus.style.color = "";
+      evalStatus.textContent = "Evaluating your response…";
+    }
     try {
       const res = await fetch("/api/ai/mock-interview/evaluate", {
         method: "POST",
@@ -193,26 +346,56 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify({
           question: activeQuestion,
           answer,
-          skill_focus: skillEl.value,
-          difficulty: diffEl.value,
+          category: activeCategory,
+          skill_focus: skillEl?.value || "",
+          difficulty: diffEl?.value || "Intermediate",
           record_assessment: document.getElementById("mockRecordAssessment")?.checked,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not evaluate answer.");
-      document.getElementById("mockScoreBadge").textContent = `Score: ${data.score}%`;
-      const renderLabeledText = (id, label, value) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        if (!value) { el.replaceChildren(); return; }
-        const strong = document.createElement("strong");
-        strong.textContent = label + ":";
-        el.replaceChildren(strong, document.createTextNode(" " + value));
-      };
+      const scoreOutOf10 = data.score_out_of_10 ?? (Math.round((data.score || 0)) / 10);
+      document.getElementById("mockScoreBadge").textContent = `Score: ${scoreOutOf10} / 10 (${data.score}%)`;
+      if (evalCatBadge) {
+        evalCatBadge.textContent = data.category || activeCategory;
+        evalCatBadge.hidden = false;
+      }
       renderLabeledText("mockStrengths", "Strengths", data.strengths);
+      renderLabeledText("mockWeaknesses", "Weaknesses", data.weaknesses);
       renderLabeledText("mockImprovements", "Improvements", data.improvements);
-      document.getElementById("mockFeedback").textContent = data.feedback;
-      evalBox.hidden = false;
+      renderLabeledText("mockFeedback", "Overall feedback", data.feedback);
+
+      if (sampleAnswerEl) {
+        if (data.sample_answer) {
+          const title = document.createElement("strong");
+          title.textContent = "Sample better answer:";
+          const text = document.createElement("p");
+          text.style.cssText = "margin-top:4px;white-space:pre-line;";
+          text.textContent = data.sample_answer;
+          sampleAnswerEl.replaceChildren(title, text);
+          sampleAnswerEl.hidden = false;
+        } else {
+          sampleAnswerEl.replaceChildren();
+          sampleAnswerEl.hidden = true;
+        }
+      }
+
+      lastFollowUp = data.follow_up_question || "";
+      if (followUpBox && followUpText) {
+        if (lastFollowUp) {
+          const fTitle = document.createElement("strong");
+          fTitle.textContent = "Follow-up question:";
+          const fText = document.createElement("p");
+          fText.style.cssText = "margin-top:4px;";
+          fText.textContent = lastFollowUp;
+          followUpText.replaceChildren(fTitle, fText);
+          followUpBox.hidden = false;
+        } else {
+          followUpText.replaceChildren();
+          followUpBox.hidden = true;
+        }
+      }
+      if (evalBox) evalBox.hidden = false;
 
       const historyList = document.getElementById("mockHistoryList");
       const historyEmpty = document.getElementById("mockHistoryEmpty");
@@ -229,9 +412,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const left = document.createElement("div");
         const diffBadge = document.createElement("span");
         diffBadge.className = "badge badge-blue";
-        diffBadge.textContent = diffEl.value;
+        diffBadge.textContent = diffEl?.value || "Intermediate";
         left.appendChild(diffBadge);
-        if (skillEl.value) {
+        if (skillEl?.value) {
           const skillBadge = document.createElement("span");
           skillBadge.className = "count-badge";
           skillBadge.style.marginLeft = "6px";
@@ -247,6 +430,7 @@ document.addEventListener("DOMContentLoaded", () => {
         right.style.cssText = "display:flex;align-items:center;gap:8px;";
         const scoreBadge = document.createElement("span");
         scoreBadge.className = `badge ${data.score >= 75 ? "badge-emerald" : (data.score >= 55 ? "badge-amber" : "badge-rose")}`;
+        scoreBadge.dataset.sessionScore = String(data.score);
         scoreBadge.textContent = `${data.score}%`;
         right.appendChild(scoreBadge);
 
@@ -286,8 +470,11 @@ document.addEventListener("DOMContentLoaded", () => {
         fbLabel.textContent = "Feedback:";
         const combined = [
           data.strengths ? `Strengths: ${data.strengths}` : "",
+          data.weaknesses ? `Weaknesses: ${data.weaknesses}` : "",
           data.improvements ? `Improvements: ${data.improvements}` : "",
           data.feedback || "",
+          data.sample_answer ? `Sample better answer: ${data.sample_answer}` : "",
+          data.follow_up_question ? `Follow-up question: ${data.follow_up_question}` : "",
         ].filter(Boolean).join("\n");
         fbP.append(fbLabel, document.createTextNode(" " + combined));
         body.append(ansP, fbP);
@@ -298,15 +485,113 @@ document.addEventListener("DOMContentLoaded", () => {
         const nextCount = historyList.querySelectorAll("article.career-requirement").length;
         if (sessionsCountEl) sessionsCountEl.textContent = String(nextCount);
         if (savedCountEl) savedCountEl.textContent = `${nextCount} saved`;
+        const allScores = Array.from(historyList.querySelectorAll(".badge"))
+          .map((b) => {
+            const raw = b.dataset.sessionScore || b.textContent.trim().replace("%", "");
+            return /^\d+$/.test(raw) ? Number(raw) : null;
+          })
+          .filter((n) => n !== null);
+        const scoredEl = document.getElementById("mockScoredCount");
+        const avgEl = document.getElementById("mockAvgScore");
+        const bestEl = document.getElementById("mockBestScore");
+        if (allScores.length) {
+          if (scoredEl) scoredEl.textContent = String(allScores.length);
+          if (avgEl) avgEl.textContent = `${Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length)}%`;
+          if (bestEl) bestEl.textContent = `${Math.max(...allScores)}%`;
+        }
       }
 
       if (evalStatus) evalStatus.textContent = data.recorded_assessment ? "Saved to interview history and Assessments." : "Saved to interview history.";
     } catch (err) {
-      if (evalStatus) evalStatus.textContent = err.message;
+      if (evalStatus) {
+        evalStatus.style.color = "var(--rose, #f43f5e)";
+        evalStatus.textContent = err.message || "Could not evaluate answer.";
+      }
+      if (retryEvalBtn) retryEvalBtn.hidden = false;
     } finally {
-      evalBtn.disabled = false;
+      if (evalBtn) evalBtn.disabled = false;
     }
+  };
+
+  evalForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitEvaluation();
   });
+  retryEvalBtn?.addEventListener("click", submitEvaluation);
+
+  practiceFollowUpBtn?.addEventListener("click", () => {
+    if (!lastFollowUp) return;
+    setActiveQuestion(lastFollowUp, activeCategory);
+    if (answerEl) {
+      answerEl.value = "";
+      answerEl.focus();
+    }
+    if (evalBox) evalBox.hidden = true;
+    if (qStatus) qStatus.textContent = `${activeCategory} · Follow-up question loaded`;
+    if (evalStatus) evalStatus.textContent = "";
+  });
+
+  // Rules-based static practice bank (only rendered when AI is unconfigured and not guest mode)
+  const practiceSelect = document.getElementById("practiceCategorySelect");
+  const nextPracticeBtn = document.getElementById("nextPracticePrompt");
+  const practiceText = document.getElementById("practicePromptText");
+  const practiceMeta = document.getElementById("practicePromptMeta");
+  const checklistStatus = document.getElementById("practiceChecklistStatus");
+  if (practiceSelect && practiceText) {
+    const roleName = {{ (analysis.role or 'Software Developer')|tojson }};
+    const promptBank = {
+      "Technical": [
+        `Walk through the core architecture and trade-offs you would consider when building a small ${roleName} service.`,
+        "Explain how you debug a production bug that only appears intermittently and cannot be reproduced locally.",
+      ],
+      "HR": [
+        `Why are you pursuing the ${roleName} path, and which recent step best proves your readiness?`,
+        "Tell me about a time you received constructive criticism on your work and how you responded.",
+      ],
+      "Project-based": [
+        "Pick one project from your portfolio: what was the hardest technical bottleneck and how did you measure your fix?",
+        "If you had two more weeks on your strongest project, what would you refactor first and why?",
+      ],
+      "DSA/Coding": [
+        "Given a large list of records, how would you choose between a hash map, sorting, or a heap to find duplicates or top-k items? State time and space complexity.",
+        "Explain how you test an algorithm for edge cases (empty inputs, duplicates, skewed data, and boundary values).",
+      ],
+      "Resume-based": [
+        "Walk me through the most impactful bullet point on your resume: what problem did you solve, what stack did you use, and what measurable result did you achieve?",
+        "Which skill listed on your resume do you feel most confident defending in a deep-dive technical discussion, and which one are you actively improving?",
+      ],
+      "Situational": [
+        "A teammate disagrees with your implementation approach two days before a deadline. How do you handle it?",
+        "You inherit undocumented code with a critical bug and limited time. What is your step-by-step plan?",
+      ],
+    };
+    let idx = 0;
+    const renderPrompt = () => {
+      const cat = practiceSelect.value || "Technical";
+      const list = promptBank[cat] || promptBank["Technical"];
+      idx = idx % list.length;
+      practiceText.textContent = list[idx];
+      if (practiceMeta) practiceMeta.textContent = `${cat} · ${idx + 1} / ${list.length}`;
+    };
+    practiceSelect.addEventListener("change", () => {
+      idx = 0;
+      renderPrompt();
+    });
+    nextPracticeBtn?.addEventListener("click", () => {
+      idx += 1;
+      renderPrompt();
+    });
+    renderPrompt();
+
+    const checks = Array.from(document.querySelectorAll(".practice-check"));
+    const updateChecklist = () => {
+      const done = checks.filter((c) => c.checked).length;
+      if (checklistStatus) {
+        checklistStatus.textContent = `Self-check: ${done} / ${checks.length} items reviewed (manual self-assessment, not an AI score).`;
+      }
+    };
+    checks.forEach((c) => c.addEventListener("change", updateChecklist));
+  }
 });
 </script>
 {% endblock %}

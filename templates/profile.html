@@ -10,10 +10,14 @@
     <p>Your academic profile, technical background, verified skills, and shareable portfolio identity.</p>
   </div>
   <div class="heading-actions">
-    {% if profile['public_portfolio'] %}
+    {% if profile['public_portfolio'] and not guest_mode %}
       <a class="button button-secondary" href="{{ url_for('main.public_portfolio', user_id=profile['user_id']) }}" target="_blank" rel="noopener">View public portfolio &nearr;</a>
     {% endif %}
-    <button class="button button-primary" type="button" data-modal-open="#editProfileModal">Edit profile</button>
+    {% if guest_mode %}
+      <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to edit profile &rarr;</a>
+    {% else %}
+      <button class="button button-primary" type="button" data-modal-open="#editProfileModal">Edit profile</button>
+    {% endif %}
   </div>
 </section>
 
@@ -64,7 +68,11 @@
           <span class="eyebrow">PERSONAL &amp; ACADEMIC DETAILS</span>
           <h2>Education &amp; career target</h2>
         </div>
-        <button class="button button-small button-secondary" type="button" data-modal-open="#editProfileModal">Edit details</button>
+        {% if guest_mode %}
+          <span class="badge badge-blue">Read-only sample</span>
+        {% else %}
+          <button class="button button-small button-secondary" type="button" data-modal-open="#editProfileModal">Edit details</button>
+        {% endif %}
       </div>
       <div class="profile-info-grid">
         <div class="profile-info-item">
@@ -175,7 +183,7 @@
         <li class="{% if done %}is-complete{% endif %}">
           <span>{{ '✓' if done else '○' }}</span>
           <span style="flex:1;">{{ label }}</span>
-          {% if not done %}
+          {% if not done and not guest_mode %}
             {% if label == 'Career direction' %}
               <a class="subtle-link" href="{{ url_for('main.career') }}" style="font-size:12px;">Add &rarr;</a>
             {% else %}
@@ -187,17 +195,22 @@
     </ul>
 
     <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:grid;gap:10px;">
-      <button class="button button-primary button-full" type="button" data-modal-open="#editProfileModal">Edit profile details</button>
+      {% if guest_mode %}
+        <a class="button button-primary button-full" href="{{ url_for('main.login') }}">Sign in to create your profile &rarr;</a>
+      {% else %}
+        <button class="button button-primary button-full" type="button" data-modal-open="#editProfileModal">Edit profile details</button>
+      {% endif %}
       <a class="button button-secondary button-full" href="{{ url_for('main.career') }}">Explore career goals &rarr;</a>
     </div>
 
     <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
       <span class="eyebrow">PRIVACY GUARANTEE</span>
-      <p class="muted" style="font-size:12.5px;margin-top:6px;">Your account data is isolated in SQLite. Other students can never view your private profile, assessments, or tasks.</p>
+      <p class="muted" style="font-size:12.5px;margin-top:6px;">{% if guest_mode %}Guest Demo Mode uses isolated read-only sample data and never exposes private student records.{% else %}Your account data is isolated per user account. Other students can never view your private profile, assessments, or tasks.{% endif %}</p>
     </div>
   </aside>
 </div>
 
+{% if not guest_mode %}
 <!-- Dedicated Edit Profile Modal -->
 <dialog class="workspace-dialog workspace-dialog-wide" id="editProfileModal" aria-labelledby="editProfileTitle">
   <div class="dialog-header">
@@ -246,4 +259,5 @@
     </div>
   </form>
 </dialog>
+{% endif %}
 {% endblock %}

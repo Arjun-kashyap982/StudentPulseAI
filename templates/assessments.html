@@ -12,7 +12,11 @@
   </div>
   <div class="heading-actions">
     <a class="button button-secondary" href="{{ url_for('main.analytics') }}">Open Progress Intelligence &rarr;</a>
-    <button class="button button-primary" type="button" data-modal-open="#addAssessmentModal">{{ icon('plus', 15) }} Log assessment</button>
+    {% if guest_mode %}
+      <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to log result &rarr;</a>
+    {% else %}
+      <button class="button button-primary" type="button" data-modal-open="#addAssessmentModal">{{ icon('plus', 15) }} Log assessment</button>
+    {% endif %}
   </div>
 </section>
 
@@ -93,10 +97,12 @@
             {% if item['skill_name'] %}<span class="count-badge">{{ item['skill_name'] }}</span>{% endif %}
             <h3 style="font-size:16.5px;margin-top:8px;">{{ item['title'] }}</h3>
           </div>
+          {% if not guest_mode %}
           <form method="post" action="{{ url_for('main.delete_assessment', assessment_id=item['id']) }}" data-confirm="Remove {{ item['title'] }} from your assessment history?">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="icon-button" type="submit" aria-label="Delete assessment">×</button>
           </form>
+          {% endif %}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:13.5px;color:var(--text-secondary);">
           <span>Score: <strong style="color:var(--text-primary);">{{ item['score'] }}%</strong></span>
@@ -104,6 +110,7 @@
           <span>Gap: <strong style="color:{{ 'var(--emerald)' if gap|abs <= 10 else 'var(--amber)' }}">{{ '%+d'|format(gap) }} pts</strong></span>
           <span class="muted">{{ item['taken_on'] }}</span>
         </div>
+        {% if not guest_mode %}
         <details class="record-edit">
           <summary>Edit result</summary>
           <form method="post" class="form-grid record-edit-form">
@@ -132,6 +139,7 @@
             <div class="span-two"><button class="button button-small button-primary" type="submit">Save result</button></div>
           </form>
         </details>
+        {% endif %}
       </article>
       {% endfor %}
     </div>
@@ -139,11 +147,16 @@
     <div class="empty-state">
       <strong>No assessment results yet</strong>
       <p>Add a quiz, mock interview, or coding evaluation result. Analytics, trends, and calibration charts will populate automatically.</p>
-      <button class="button button-primary" type="button" data-modal-open="#addAssessmentModal">Log your first assessment</button>
+      {% if guest_mode %}
+        <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to log assessments &rarr;</a>
+      {% else %}
+        <button class="button button-primary" type="button" data-modal-open="#addAssessmentModal">Log your first assessment</button>
+      {% endif %}
     </div>
   {% endif %}
 </section>
 
+{% if not guest_mode %}
 <!-- Log Assessment Modal -->
 <dialog class="workspace-dialog" id="addAssessmentModal" aria-labelledby="addAssessmentTitle">
   <div class="dialog-header">
@@ -183,6 +196,7 @@
     </div>
   </form>
 </dialog>
+{% endif %}
 
 {% if assessments %}
 <script id="assessmentTrendData" type="application/json">{{ {

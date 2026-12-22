@@ -12,6 +12,7 @@
   <div class="heading-actions">
     {% if guest_mode %}
       <span class="badge badge-blue">Sample showcase (read-only)</span>
+      <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in as faculty &rarr;</a>
     {% else %}
       <a class="button button-primary" href="{{ url_for('main.faculty_export_cohort') }}">Download Cohort CSV &darr;</a>
     {% endif %}

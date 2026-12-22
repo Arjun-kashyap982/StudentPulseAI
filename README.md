@@ -59,16 +59,29 @@ To restore the demo profile, sign in as the demo account and choose **Settings �
 
 Career Advisor is an interactive, rules-based feature that uses the signed-in student's saved career goal, readiness, and skill gaps to offer skill, placement, resume, and interview guidance. It works without an AI provider or `AI_API_KEY`. Messages and replies are stored in the application database per account and conversation; they are not sent to an external AI service.
 
-Optional provider-backed features include growth-plan generation, analytics explanations, and mock-interview question generation/evaluation. To enable those features, set a provider key in PowerShell before starting the Flask app:
+Optional provider-backed features include growth-plan generation, analytics explanations, and Mock Interview Studio (categories: `Technical`, `HR`, `Project-based`, `DSA/Coding`, `Resume-based`, `Situational`, with score out of 10, strengths, weaknesses, improvements, sample answer, follow-up question, and persisted progress tracking). The integration uses the standard **OpenAI-compatible Chat Completions protocol** (`POST {AI_BASE_URL}/chat/completions`), so it works with **OpenAI**, **Google Gemini (OpenAI-compatible endpoint)**, Groq, or any compatible provider.
+
+To enable those features locally, set the variables in your private `.env` file or PowerShell session before starting Flask:
 
 ```powershell
-$env:AI_API_KEY = "your-provider-key"
+# Option 1: OpenAI (default)
+$env:AI_API_KEY = "your-openai-api-key"
+$env:AI_BASE_URL = "https://api.openai.com/v1"
+$env:AI_MODEL = "gpt-4o-mini"
+
+# Option 2: Google Gemini (OpenAI-compatible endpoint)
+# $env:AI_API_KEY = "your-gemini-api-key"
+# $env:AI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+# $env:AI_MODEL = "gemini-2.0-flash"
+
 .\.venv\Scripts\python.exe app.py
 ```
 
-By default, the app uses the OpenAI API and `gpt-4o-mini`. Set `AI_BASE_URL` and `AI_MODEL` in the server environment to use a compatible provider. `AI_TIMEOUT_SECONDS` defaults to 30 and accepts values from 1 to 120. Never put a real key in `.env.example`, source control, or browser code. For a hosted deployment, configure these values as private environment variables in the hosting service.
+For Vercel deployments, add `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL` under **Project Settings → Environment Variables** and redeploy. `AI_TIMEOUT_SECONDS` defaults to `30` (range `1`–`120`). Never put a real key in `.env.example`, source control, logs, or browser code.
 
-The provider integration uses the OpenAI-compatible Chat Completions protocol; it does not include a Gemini-specific client. Gemini can only be used with a compatible endpoint and model. Provider prompts treat user-supplied content as untrusted data and request constrained text or JSON; response envelopes and feature-specific outputs are validated before display or persistence. Growth-plan prompts include the selected career goal, readiness, role-skill gaps, assessment/calibration aggregates, and review-due skill names. Analytics explanations send selected-role skill alignment and assessment/task aggregates. Mock-interview prompts send the role, selected skill and difficulty, plus the question and answer when evaluating. These provider features exclude account identity, college, profile notes, project descriptions, and skill evidence; an interview answer is sent because it is required for evaluation. Provider timeouts, throttling, outages, and invalid responses produce explicit errors instead of fabricated output. Readiness scoring, dashboard recommendations, Career Advisor guidance, analytics calculations, interventions, and adaptive tasks are deterministic rules-based features, not LLM output. Chat retention is account-scoped and opt-in cleanup is described below.
+When `AI_API_KEY` is not configured, Mock Interview Studio stays accessible and explicitly shows the unconfigured provider warning alongside a clearly labelled **Rules-Based Practice Mode (Not AI-Generated)** with static prompts and a manual self-review checklist—it never fabricates AI scores or responses.
+
+Provider prompts treat user-supplied content as untrusted data and request constrained text or JSON; response envelopes and feature-specific outputs are validated before display or persistence. Growth-plan prompts include the selected career goal, readiness, role-skill gaps, assessment/calibration aggregates, and review-due skill names. Analytics explanations send selected-role skill alignment and assessment/task aggregates. Mock-interview prompts send the category, role, selected skill and difficulty, plus the question and answer when evaluating. These provider features exclude account identity, college, profile notes, project descriptions, and skill evidence; an interview answer is sent because it is required for evaluation. Provider timeouts, invalid keys, throttling, outages, and invalid responses produce explicit HTTP errors instead of fabricated output. Readiness scoring, dashboard recommendations, Career Advisor guidance, analytics calculations, interventions, and adaptive tasks are deterministic rules-based features, not LLM output. Chat retention is account-scoped and opt-in cleanup is described below.
 
 ### Student data and retention
 

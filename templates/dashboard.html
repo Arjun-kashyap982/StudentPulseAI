@@ -23,7 +23,11 @@
     </p>
   </div>
   <div class="heading-actions">
-    <a class="button button-secondary" href="{{ url_for('main.assessments') }}">Log assessment</a>
+    {% if guest_mode %}
+      <a class="button button-secondary" href="{{ url_for('main.assessments') }}">View assessments</a>
+    {% else %}
+      <a class="button button-secondary" href="{{ url_for('main.assessments') }}">Log assessment</a>
+    {% endif %}
     <a class="button button-ai" href="{{ url_for('main.career_advisor') }}">{{ icon('sparkles', 15) }} Career Advisor</a>
     <a class="button button-primary" href="{{ url_for('main.growth_plan') }}">Open growth plan</a>
   </div>
@@ -111,12 +115,14 @@
       <ol class="overview-task-list">
         {% for task in data.today_priorities %}
         <li>
+          {% if not guest_mode %}
           <form method="post" action="{{ url_for('main.growth_plan') }}" class="priority-complete-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="toggle">
             <input type="hidden" name="task_id" value="{{ task['id'] }}">
             <button class="check-button" type="submit" aria-label="Complete {{ task['title'] }}"></button>
           </form>
+          {% endif %}
           <div class="overview-task-copy">
             <strong>{{ task['title'] }}</strong>
             <small>{{ task['skill_name'] or 'General growth' }}{% if task['due_date'] %} · Due {{ task['due_date'] }}{% endif %}</small>
@@ -249,12 +255,16 @@
             <strong>Revisit {{ rev.name }}</strong>
             <p>{{ rev.days_since }} days since your last logged practice.</p>
           </div>
+          {% if guest_mode %}
+            <span class="badge badge-blue" style="white-space:nowrap;">Read-only</span>
+          {% else %}
           <form method="post" action="{{ url_for('main.skills') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="practice">
             <input type="hidden" name="skill_id" value="{{ rev.id }}">
             <button class="button button-small button-secondary" type="submit">Log practice</button>
           </form>
+          {% endif %}
         </div>
         {% endfor %}
       </div>

@@ -716,7 +716,10 @@ def demo_mock_interview():
             "mock_interview.html",
             analysis=analysis,
             skill_options=_guest_skill_options(db, GUEST_STUDENT_ID),
+            interview_categories=("Technical", "HR", "Project-based", "DSA/Coding", "Resume-based", "Situational"),
             sessions=[],
+            progress_stats={"total": 0, "scored_count": 0, "avg_score": None, "best_score": None},
+            ai_status={"configured": False, "provider_label": "Not configured", "model": ""},
             ai_configured=False,
             **_guest_ctx("student"),
         )

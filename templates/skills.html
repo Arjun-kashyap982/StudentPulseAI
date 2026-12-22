@@ -11,7 +11,11 @@
   </div>
   <div class="heading-actions">
     <a class="button button-secondary" href="{{ url_for('main.gap_analysis') }}">Skill Gap Map &rarr;</a>
-    <button class="button button-primary" type="button" data-modal-open="#addSkillModal">{{ icon('plus', 15) }} Add skill</button>
+    {% if guest_mode %}
+      <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to edit &rarr;</a>
+    {% else %}
+      <button class="button button-primary" type="button" data-modal-open="#addSkillModal">{{ icon('plus', 15) }} Add skill</button>
+    {% endif %}
   </div>
 </section>
 
@@ -88,6 +92,10 @@
       </div>
 
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:12px;border-top:1px solid var(--border);">
+        {% if guest_mode %}
+          <span class="badge badge-blue">Read-only sample skill</span>
+          <a class="subtle-link" href="{{ url_for('main.login') }}" style="font-size:12.5px;">Sign in to track &rarr;</a>
+        {% else %}
         <form method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="action" value="practice">
@@ -136,6 +144,7 @@
             </form>
           </div>
         </details>
+        {% endif %}
       </div>
     </article>
     {% endfor %}
@@ -144,12 +153,17 @@
       <img class="empty-illustration" src="{{ url_for('static', filename='images/empty-skills-robot.svg') }}" alt="Guide ready to help you track your first skill" loading="lazy">
       <strong>Your first skill starts here</strong>
       <p>Add a skill and its current proficiency level, then attach project or assessment evidence as you learn.</p>
-      <button class="button button-primary" type="button" data-modal-open="#addSkillModal">Add your first skill</button>
+      {% if guest_mode %}
+        <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to add skills &rarr;</a>
+      {% else %}
+        <button class="button button-primary" type="button" data-modal-open="#addSkillModal">Add your first skill</button>
+      {% endif %}
     </div>
   {% endif %}
   <p class="muted" id="skillSearchEmpty" data-filter-empty hidden style="grid-column:1 / -1;">No skills match your current filter.</p>
 </section>
 
+{% if not guest_mode %}
 <!-- Add Skill Modal -->
 <dialog class="workspace-dialog" id="addSkillModal" aria-labelledby="addSkillTitle">
   <div class="dialog-header">
@@ -177,4 +191,5 @@
     </div>
   </form>
 </dialog>
+{% endif %}
 {% endblock %}

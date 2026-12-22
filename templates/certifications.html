@@ -14,7 +14,11 @@
       <span>CREDENTIALS</span>
       <strong>{{ certifications|length }}</strong>
     </div>
-    <button class="button button-primary" type="button" data-modal-open="#addCertModal">{{ icon('plus', 15) }} Add certification</button>
+    {% if guest_mode %}
+      <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to add credential &rarr;</a>
+    {% else %}
+      <button class="button button-primary" type="button" data-modal-open="#addCertModal">{{ icon('plus', 15) }} Add certification</button>
+    {% endif %}
   </div>
 </section>
 
@@ -29,10 +33,12 @@
           <h2 style="font-size:18px;margin-top:2px;">{{ item['name'] }}</h2>
           <p class="muted" style="font-size:13.5px;margin-top:2px;">{{ item['issuer'] or 'Issuing organization not specified' }}</p>
         </div>
+        {% if not guest_mode %}
         <form method="post" action="{{ url_for('main.delete_certification', certificate_id=item['id']) }}" data-confirm="Remove {{ item['name'] }} from your certifications?">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="icon-button" type="submit" aria-label="Delete certification">×</button>
         </form>
+        {% endif %}
       </div>
 
       {% if item['selected_skill_names'] %}
@@ -61,6 +67,9 @@
           </button>
         </div>
 
+        {% if guest_mode %}
+          <span class="badge badge-blue">Read-only</span>
+        {% else %}
         <details class="record-edit" style="margin-top:0;">
           <summary>Edit</summary>
           <form method="post" class="form-stack record-edit-form" style="min-width:260px;">
@@ -82,6 +91,7 @@
             <button class="button button-small button-primary" type="submit">Save credential</button>
           </form>
         </details>
+        {% endif %}
       </div>
     </article>
     {% endfor %}
@@ -90,7 +100,11 @@
       <img class="empty-illustration" src="{{ url_for('static', filename='images/empty-certification-trophy.svg') }}" alt="A trophy waiting for your first credential" loading="lazy">
       <strong>No credentials saved yet</strong>
       <p>Add a certificate you have earned, include its verification URL, and connect it to your skills.</p>
-      <button class="button button-primary" type="button" data-modal-open="#addCertModal">Add your first certification</button>
+      {% if guest_mode %}
+        <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to add credentials &rarr;</a>
+      {% else %}
+        <button class="button button-primary" type="button" data-modal-open="#addCertModal">Add your first certification</button>
+      {% endif %}
     </div>
   {% endif %}
 </section>
@@ -145,6 +159,7 @@
   </div>
 </dialog>
 
+{% if not guest_mode %}
 <!-- Add Certification Modal -->
 <dialog class="workspace-dialog" id="addCertModal" aria-labelledby="addCertTitle">
   <div class="dialog-header">
@@ -176,6 +191,7 @@
     </div>
   </form>
 </dialog>
+{% endif %}
 
 <script>
 document.addEventListener("DOMContentLoaded", () => {

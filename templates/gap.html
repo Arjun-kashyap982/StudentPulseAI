@@ -102,7 +102,7 @@
         <span class="eyebrow">CURRENT VS TARGET</span>
         <h2>Required skills matrix</h2>
       </div>
-      <a class="subtle-link" href="{{ url_for('main.skills') }}">Edit skills &rarr;</a>
+      <a class="subtle-link" href="{{ url_for('main.skills') }}">{{ 'View skills' if guest_mode else 'Edit skills' }} &rarr;</a>
     </div>
     <div style="display:grid;gap:12px;">
       {% for item in analysis.skills %}

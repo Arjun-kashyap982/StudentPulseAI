@@ -147,6 +147,28 @@ class GuestDemoModeTestCase(unittest.TestCase):
         self.assertNotIn(b'href="/demo/mock-interview"', home_data)
         self.assertIn(b"Currently unavailable in Guest Demo Mode", self.client.get("/demo/mock-interview").data)
 
+        # Guest Demo HTML must omit write controls & modals and offer sign-in prompts
+        guest_write_checks = {
+            "/demo/dashboard": (b"Log practice", b"Log assessment"),
+            "/demo/skills": (b"data-modal-open=\"#addSkillModal\"", b"Delete skill", b"Mark practiced today"),
+            "/demo/projects": (b"data-modal-open=\"#addProjectModal\"", b"Delete project", b"Edit project"),
+            "/demo/certifications": (b"data-modal-open=\"#addCertModal\"", b"Delete certification", b"Save credential"),
+            "/demo/assessments": (b"data-modal-open=\"#addAssessmentModal\"", b"Delete assessment", b"Edit result"),
+            "/demo/growth-plan": (b"Auto-adapt plan from performance", b"Edit task", b"Add a task"),
+            "/demo/profile": (b"data-modal-open=\"#editProfileModal\"", b"Edit profile details"),
+            "/demo/career": (b"Save career goal", b"<form method=\"post\">"),
+            "/demo/faculty/students/1": (b"Send mentor feedback", b"Assign task to student"),
+        }
+        for path, forbidden in guest_write_checks.items():
+            body = self.client.get(path).data
+            for token in forbidden:
+                self.assertNotIn(token, body, f"Write control {token!r} leaked on {path}")
+        # Career cards must remain explorable in guest mode (outside any POST form)
+        self.assertIn(b"careerRoleGrid", self.client.get("/demo/career").data)
+        self.assertIn(b"Sign in to save career goal", self.client.get("/demo/career").data)
+        self.assertIn(b"Sign in as faculty", self.client.get("/demo/faculty").data)
+        self.assertIn(b"Sign in as faculty", self.client.get("/demo/faculty/students/1").data)
+
         # Guest CSS must hide mutation controls without touching authenticated views
         css_data = self.client.get("/static/css/style.css").data
         self.assertIn(b'body[data-guest-mode="true"] [data-modal-open]', css_data)
