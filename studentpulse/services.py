@@ -1253,11 +1253,41 @@ def dashboard_data(user_id):
             )
     performance_changes.sort(key=lambda item: (-item["change"], item["skill"].casefold()))
     achievements = [
-        {"title": "First skill", "description": "Recorded a skill", "unlocked": skill_count >= 1},
-        {"title": "Skill builder", "description": "Recorded 5 or more skills", "unlocked": skill_count >= 5},
-        {"title": "First milestone", "description": "Completed a growth task", "unlocked": completed >= 1},
-        {"title": "Project creator", "description": "Added portfolio evidence", "unlocked": project_count >= 1},
-        {"title": "Certified learner", "description": "Added a certification", "unlocked": certificate_count >= 1},
+        {
+            "title": "First skill",
+            "description": "Recorded a skill",
+            "hint": "Add a skill to unlock",
+            "endpoint": "main.skills",
+            "unlocked": skill_count >= 1,
+        },
+        {
+            "title": "Skill builder",
+            "description": "Recorded 5 or more skills",
+            "hint": f"Add {max(0, 5 - skill_count)} more skill(s) to unlock",
+            "endpoint": "main.skills" if skill_count < 5 else "main.gap_analysis",
+            "unlocked": skill_count >= 5,
+        },
+        {
+            "title": "First milestone",
+            "description": "Completed a growth task",
+            "hint": "Complete a growth task to unlock",
+            "endpoint": "main.growth_plan",
+            "unlocked": completed >= 1,
+        },
+        {
+            "title": "Project creator",
+            "description": "Added portfolio evidence",
+            "hint": "Add a project to unlock",
+            "endpoint": "main.projects",
+            "unlocked": project_count >= 1,
+        },
+        {
+            "title": "Certified learner",
+            "description": "Added a certification",
+            "hint": "Add a certification to unlock",
+            "endpoint": "main.certifications",
+            "unlocked": certificate_count >= 1,
+        },
     ]
     retention_reviews = []
     for skill in db.execute(
@@ -1283,9 +1313,11 @@ def dashboard_data(user_id):
 
     proof = evidence_map(user_id, analysis)
     task_progress = round(completed / len(tasks) * 100) if tasks else 0
+    needs_onboarding = (not analysis["role"]) or (skill_count == 0)
     base = {
         "profile": profile,
         "profile_completeness": profile_completeness(profile),
+        "needs_onboarding": needs_onboarding,
         "analysis": analysis,
         "evidence_map": proof,
         "recommendations": recommendations(user_id, analysis),

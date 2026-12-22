@@ -231,7 +231,8 @@ class GuestDemoModeTestCase(unittest.TestCase):
 
         analytics_html = self.client.get("/demo/analytics").get_data(as_text=True)
         self.assertIn(f'id="simulatedReadiness">{api_readiness}%</strong>', analytics_html)
-        self.assertIn("unavailable without <code>AI_API_KEY</code>", analytics_html)
+        self.assertIn("Provider-generated insights are currently unavailable", analytics_html)
+        self.assertNotIn("AI_API_KEY", analytics_html)
 
         faculty_html = self.client.get("/demo/faculty").get_data(as_text=True)
         self.assertIn(f"<strong>{api_readiness}%</strong>", faculty_html)

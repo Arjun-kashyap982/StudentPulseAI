@@ -480,10 +480,133 @@ def logout():
 def dashboard():
     if g.user["role"] == "faculty":
         return redirect(url_for("main.faculty_dashboard"))
+    data = dashboard_data(g.user["id"])
+    # Deduplicate any intervention whose title matches the primary next action card.
+    primary_title = (data.get("next_action") or {}).get("title", "").casefold()
+    if primary_title and data.get("interventions"):
+        data["interventions"] = [
+            item for item in data["interventions"] if item.get("title", "").casefold() != primary_title
+        ]
     return render_template(
         "dashboard.html",
-        data=dashboard_data(g.user["id"]),
+        data=data,
+        onboarding_skipped=bool(session.get("onboarding_skipped")),
         ai_configured=bool(current_app.config["AI_API_KEY"]),
+    )
+
+
+@main.route("/onboarding", methods=["GET", "POST"])
+@student_required
+def onboarding():
+    db = get_db()
+    profile = get_profile(g.user["id"])
+    if request.method == "POST":
+        action = request.form.get("action", "complete").strip().lower()
+        if action == "skip":
+            session["onboarding_skipped"] = True
+            flash("Setup paused. You can resume onboarding anytime from your dashboard.", "info")
+            return redirect(url_for("main.dashboard"))
+        if action == "resume":
+            session.pop("onboarding_skipped", None)
+            return redirect(url_for("main.onboarding"))
+
+        selected_role = request.form.get("career_goal", "").strip()
+        if selected_role not in ROLE_SKILLS:
+            flash("Choose a target career pathway to finish onboarding.", "error")
+            return redirect(url_for("main.onboarding"))
+
+        raw_goal = request.form.get("weekly_task_goal", "3").strip()
+        try:
+            weekly_goal = int(raw_goal)
+        except ValueError:
+            weekly_goal = 0
+        if not 1 <= weekly_goal <= 20:
+            flash("Set a weekly learning goal between 1 and 20 tasks.", "error")
+            return redirect(url_for("main.onboarding"))
+
+        # Update profile atomically without clobbering unrelated fields.
+        db.execute(
+            "INSERT INTO profiles(user_id, career_goal, weekly_task_goal) VALUES (?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET career_goal=excluded.career_goal, weekly_task_goal=excluded.weekly_task_goal",
+            (g.user["id"], selected_role, weekly_goal),
+        )
+
+        # Upsert selected skills without creating duplicates.
+        existing_skills = {
+            row["name"].casefold(): row
+            for row in db.execute(
+                "SELECT id, name, level FROM skills WHERE user_id=?",
+                (g.user["id"],),
+            ).fetchall()
+        }
+        chosen_names = [s.strip() for s in request.form.getlist("skill_names") if s.strip()]
+        custom_skill = request.form.get("custom_skill", "").strip()
+        if custom_skill and len(custom_skill) <= 80:
+            chosen_names.append(custom_skill)
+
+        added_count = 0
+        today_iso = date.today().isoformat()
+        seen_batch = set()
+        for raw_name in chosen_names:
+            name = raw_name[:80].strip()
+            key = name.casefold()
+            if not name or key in seen_batch:
+                continue
+            seen_batch.add(key)
+            raw_level = request.form.get(f"skill_level_{name}", request.form.get("custom_skill_level", "1"))
+            try:
+                level = int(raw_level)
+            except ValueError:
+                level = 1
+            level = min(max(level, 1), 3)
+            existing = existing_skills.get(key)
+            if existing:
+                if level > int(existing["level"]):
+                    db.execute(
+                        "UPDATE skills SET level=?, last_practiced_on=? WHERE id=? AND user_id=?",
+                        (level, today_iso, existing["id"], g.user["id"]),
+                    )
+                    db.execute(
+                        "INSERT INTO skill_history(skill_id, user_id, level) VALUES (?, ?, ?)",
+                        (existing["id"], g.user["id"], level),
+                    )
+            else:
+                cur = db.execute(
+                    "INSERT INTO skills(user_id, name, level, evidence, last_practiced_on) VALUES (?, ?, ?, '', ?)",
+                    (g.user["id"], name, level, today_iso),
+                )
+                db.execute(
+                    "INSERT INTO skill_history(skill_id, user_id, level) VALUES (?, ?, ?)",
+                    (cur.lastrowid, g.user["id"], level),
+                )
+                added_count += 1
+
+        db.commit()
+        create_growth_plan(g.user["id"], selected_role)
+        session.pop("onboarding_skipped", None)
+        log_activity(g.user["id"], f"Completed onboarding for {selected_role} ({weekly_goal} tasks/week).")
+        flash(
+            f"Workspace ready for {selected_role}! Added {added_count} new skill(s) and set a goal of {weekly_goal} task(s)/week.",
+            "success",
+        )
+        return redirect(url_for("main.dashboard"))
+
+    existing_rows = db.execute(
+        "SELECT name, level FROM skills WHERE user_id=? ORDER BY name", (g.user["id"],)
+    ).fetchall()
+    existing_map = {row["name"].casefold(): int(row["level"]) for row in existing_rows}
+    role_skills_map = {
+        role: [name for name, _lvl, _why in items]
+        for role, items in ROLE_SKILLS.items()
+    }
+    common_skills = sorted({name for items in role_skills_map.values() for name in items})
+    return render_template(
+        "onboarding.html",
+        profile=profile,
+        role_skills_map=role_skills_map,
+        role_descriptions=ROLE_DESCRIPTIONS,
+        common_skills=common_skills,
+        existing_map=existing_map,
     )
 
 
@@ -1971,6 +2094,7 @@ def settings():
     return render_template(
         "settings.html",
         is_demo=is_demo,
+        ai_status=ai_provider_status(),
         ai_chat_retention_days=current_app.config["AI_CHAT_RETENTION_DAYS"],
     )
 
