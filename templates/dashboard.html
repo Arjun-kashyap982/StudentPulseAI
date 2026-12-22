@@ -175,17 +175,17 @@
   <div class="kpi-cell">
     <span class="eyebrow">LEARNING STREAK</span>
     <strong class="tabular">{{ data.streak.current }} day{% if data.streak.current != 1 %}s{% endif %}</strong>
-    <small>Best {{ data.streak.longest }}d · {{ data.streak.active_days_30 }} active days (30d)</small>
+    <small>Best {{ data.streak.longest }}d · {{ data.streak.active_days_30 }} active day{% if data.streak.active_days_30 != 1 %}s{% endif %} (30d)</small>
   </div>
   <div class="kpi-cell">
     <span class="eyebrow">PORTFOLIO PROOF</span>
     <strong class="tabular">{{ data.evidence_map.coverage_percent }}%</strong>
-    <small>{{ data.project_count }} projects · {{ data.certificate_count }} credentials</small>
+    <small>{{ data.project_count }} project{% if data.project_count != 1 %}s{% endif %} · {{ data.certificate_count }} credential{% if data.certificate_count != 1 %}s{% endif %}</small>
   </div>
   <div class="kpi-cell">
     <span class="eyebrow">PROFILE HEALTH</span>
     <strong class="tabular">{{ data.profile_completeness.percent }}%</strong>
-    <small>{{ data.skill_count }} skills recorded</small>
+    <small>{{ data.skill_count }} skill{% if data.skill_count != 1 %}s{% endif %} recorded</small>
   </div>
 </section>
 
@@ -272,7 +272,7 @@
           <span class="signal-indicator" aria-hidden="true"></span>
           <div class="signal-copy">
             <strong>Revisit {{ rev.name }}</strong>
-            <p>{{ rev.days_since }} days since your last logged practice.</p>
+            <p>{{ rev.days_since }} day{% if rev.days_since != 1 %}s{% endif %} since your last logged practice.</p>
           </div>
           {% if guest_mode %}
             <span class="badge badge-blue" style="white-space:nowrap;">Read-only</span>

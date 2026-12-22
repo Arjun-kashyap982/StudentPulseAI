@@ -105,7 +105,7 @@
         </div>
         <div class="profile-info-item">
           <small>Weekly Learning Goal</small>
-          <strong>{{ profile['weekly_task_goal'] }} tasks / 7 days</strong>
+          <strong>{{ profile['weekly_task_goal'] }} task{% if profile['weekly_task_goal'] != 1 %}s{% endif %} / 7 days</strong>
         </div>
       </div>
     </section>

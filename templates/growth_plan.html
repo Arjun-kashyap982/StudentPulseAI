@@ -75,7 +75,7 @@
   <div class="momentum-stat">
     <span class="eyebrow">STUDY STREAK</span>
     <strong>{{ streak.current }} day{% if streak.current != 1 %}s{% endif %}</strong>
-    <small>Longest: {{ streak.longest }} days · {{ streak.active_days_30 }}d active (30d)</small>
+    <small>Longest: {{ streak.longest }} day{% if streak.longest != 1 %}s{% endif %} · {{ streak.active_days_30 }}d active (30d)</small>
   </div>
   <div class="momentum-stat">
     <span class="eyebrow">RETENTION ALERTS</span>
