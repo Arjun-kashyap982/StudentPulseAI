@@ -28,12 +28,63 @@ html, body {
 }
 
 .welcome-shell {
+  position: relative;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   max-width: 1240px;
   margin: 0 auto;
   padding: 24px 32px 36px;
+  overflow-x: clip;
+  z-index: 1;
+}
+
+/* Subtle Floating Background Orbs (GPU-composited, low opacity) */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  pointer-events: none;
+  border-radius: 50%;
+  filter: blur(64px);
+  z-index: 0;
+  will-change: transform;
+}
+
+body::before {
+  width: 380px;
+  height: 380px;
+  top: -80px;
+  right: -60px;
+  background: rgba(139, 92, 246, 0.16);
+  animation: orbDriftA 14s ease-in-out infinite alternate;
+}
+
+body::after {
+  width: 320px;
+  height: 320px;
+  bottom: -60px;
+  left: -50px;
+  background: rgba(99, 102, 241, 0.14);
+  animation: orbDriftB 17s ease-in-out infinite alternate;
+}
+
+:root[data-theme="dark"] body::before {
+  background: rgba(124, 58, 237, 0.22);
+}
+
+:root[data-theme="dark"] body::after {
+  background: rgba(79, 70, 229, 0.18);
+}
+
+/* Smooth theme switch */
+body,
+.welcome-nav-ghost,
+.welcome-theme-btn,
+.welcome-eyebrow,
+.welcome-secondary,
+.welcome-footer {
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
 
 /* Header */
@@ -188,9 +239,16 @@ html, body {
   padding: 28px 0 36px;
 }
 
-.welcome-copy {
-  animation: fadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+.welcome-copy > * {
+  opacity: 0;
+  animation: fadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+.welcome-copy > :nth-child(1) { animation-delay: 0.04s; }
+.welcome-copy > :nth-child(2) { animation-delay: 0.12s; }
+.welcome-copy > :nth-child(3) { animation-delay: 0.22s; }
+.welcome-copy > :nth-child(4) { animation-delay: 0.32s; }
+.welcome-copy > :nth-child(5) { animation-delay: 0.42s; }
 
 .welcome-eyebrow {
   display: inline-flex;
@@ -214,6 +272,7 @@ html, body {
   border-radius: 50%;
   background: linear-gradient(135deg, #8b5cf6, #4f46e5);
   box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.18);
+  animation: subtlePulse 3.2s ease-in-out infinite;
 }
 
 .welcome-title {
@@ -226,10 +285,12 @@ html, body {
 }
 
 .welcome-title-accent {
-  background: linear-gradient(120deg, #7c3aed 0%, #6366f1 55%, #a855f7 100%);
+  background: linear-gradient(120deg, #7c3aed 0%, #4f46e5 45%, #a855f7 80%, #7c3aed 100%);
+  background-size: 220% 220%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: gradientShift 7s ease-in-out infinite;
 }
 
 .welcome-desc {
@@ -248,6 +309,8 @@ html, body {
 }
 
 .welcome-cta {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -259,12 +322,35 @@ html, body {
   text-decoration: none;
   background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 55%, #4f46e5 100%);
   box-shadow: 0 16px 34px rgba(109, 40, 217, 0.3);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.welcome-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.22) 50%, transparent 75%);
+  transform: translateX(-110%);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .welcome-cta:hover {
   transform: translateY(-2px);
   box-shadow: 0 22px 42px rgba(109, 40, 217, 0.38);
+}
+
+.welcome-cta:hover::after {
+  transform: translateX(110%);
+}
+
+.welcome-cta:active {
+  transform: translateY(0) scale(0.975);
+  box-shadow: 0 10px 22px rgba(109, 40, 217, 0.28);
+}
+
+.welcome-cta:focus-visible {
+  outline: 3px solid rgba(139, 92, 246, 0.5);
+  outline-offset: 3px;
 }
 
 .welcome-cta-arrow {
@@ -273,7 +359,7 @@ html, body {
 }
 
 .welcome-cta:hover .welcome-cta-arrow {
-  transform: translateX(4px);
+  transform: translateX(5px);
 }
 
 .welcome-secondary {
@@ -386,6 +472,42 @@ html, body {
   }
 }
 
+@keyframes gradientShift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes orbDriftA {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(-32px, 28px, 0) scale(1.06);
+  }
+}
+
+@keyframes orbDriftB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(28px, -24px, 0) scale(1.05);
+  }
+}
+
+@keyframes subtlePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(139, 92, 246, 0.08);
+  }
+}
+
 @media (max-width: 960px) {
   .welcome-hero {
     grid-template-columns: 1fr;
@@ -463,14 +585,25 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .welcome-copy,
+  body::before,
+  body::after,
+  .welcome-copy > *,
+  .welcome-eyebrow-dot,
+  .welcome-title-accent,
   .welcome-visual,
   .welcome-art {
     animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
+  body,
   .welcome-cta,
+  .welcome-cta::after,
   .welcome-secondary,
   .welcome-nav-ghost,
+  .welcome-theme-btn,
+  .welcome-eyebrow,
+  .welcome-footer,
   .welcome-cta-arrow {
     transition: none !important;
   }
