@@ -18,7 +18,7 @@
         {% endfor %}
       </select>
     </form>
-    <a class="button button-secondary" href="{{ url_for('main.assessments') }}">Add assessment +</a>
+    <a class="button button-secondary" href="{{ url_for('main.assessments') }}">{{ 'View assessments' if guest_mode else 'Add assessment +' }}</a>
     <span class="badge badge-cyan">{{ data.analysis.role or 'No career goal' }}</span>
   </div>
 </section>
