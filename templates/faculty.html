@@ -188,8 +188,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const d = JSON.parse(el.textContent);
   const styles = getComputedStyle(document.documentElement);
   const surfaceColor = styles.getPropertyValue("--bg-surface").trim() || "#ffffff";
-  const textColor = styles.getPropertyValue("--text-muted").trim() || "#64748b";
-  const gridColor = styles.getPropertyValue("--border").trim() || "#e6e2f2";
+  const textColor = styles.getPropertyValue("--text-muted").trim() || "#77718A";
+  const gridColor = styles.getPropertyValue("--border").trim() || "#E7DFFF";
   Chart.defaults.color = textColor;
   const grid = { color: gridColor, drawBorder: false };
 

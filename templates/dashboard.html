@@ -399,8 +399,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const d = JSON.parse(payload.textContent);
   const ctx = raw.getContext("2d");
   const styles = getComputedStyle(document.documentElement);
-  const tickColor = styles.getPropertyValue("--text-muted").trim() || "#64748b";
-  const gridColor = styles.getPropertyValue("--border").trim() || "#e6e2f2";
+  const tickColor = styles.getPropertyValue("--text-muted").trim() || "#77718A";
+  const gridColor = styles.getPropertyValue("--border").trim() || "#E7DFFF";
   const surfaceColor = styles.getPropertyValue("--bg-surface").trim() || "#ffffff";
   const grad = ctx.createLinearGradient(0, 0, 0, 170);
   grad.addColorStop(0, "rgba(118, 86, 232, 0.28)");
@@ -429,9 +429,9 @@ document.addEventListener("DOMContentLoaded", () => {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: "#0f172a",
-          titleColor: "#f8fafc",
-          bodyColor: "#cbd5e1",
+          backgroundColor: "#17152D",
+          titleColor: "#F5F3FF",
+          bodyColor: "#D4CEE8",
           padding: 10,
           cornerRadius: 8,
         },
