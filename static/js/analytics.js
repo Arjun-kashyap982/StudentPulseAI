@@ -52,16 +52,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const css = getComputedStyle(document.documentElement);
     const isDark = document.documentElement.dataset.theme === "dark";
     const colors = {
-      cyan: "#a78bfa",
-      blue: "#7c3aed",
-      violet: "#4f46e5",
+      cyan: "#9E88F6",
+      blue: "#7656E8",
+      violet: "#5E43CE",
       emerald: "#10b981",
       amber: "#f59e0b",
       rose: "#ef4444",
-      muted: css.getPropertyValue("--text-muted").trim() || "#64748b",
-      grid: css.getPropertyValue("--border").trim() || "#e6e2f2",
-      labelDark: css.getPropertyValue("--text-secondary").trim() || "#1e293b",
-      surface: css.getPropertyValue("--bg-surface").trim() || (isDark ? "#11162a" : "#ffffff"),
+      muted: css.getPropertyValue("--text-muted").trim() || "#77718A",
+      grid: css.getPropertyValue("--border").trim() || "#E4DDF8",
+      labelDark: css.getPropertyValue("--text-secondary").trim() || "#292044",
+      surface: css.getPropertyValue("--bg-surface").trim() || (isDark ? "#17152D" : "#FFFFFF"),
     };
 
     Chart.defaults.color = colors.muted;
@@ -69,10 +69,10 @@ document.addEventListener("DOMContentLoaded", () => {
     Chart.defaults.font.size = 11.5;
     Chart.defaults.plugins.legend.labels.usePointStyle = true;
     Chart.defaults.plugins.legend.labels.boxWidth = 8;
-    Chart.defaults.plugins.tooltip.backgroundColor = "#0f172a";
-    Chart.defaults.plugins.tooltip.titleColor = "#f8fafc";
-    Chart.defaults.plugins.tooltip.bodyColor = "#cbd5e1";
-    Chart.defaults.plugins.tooltip.borderColor = "#334155";
+    Chart.defaults.plugins.tooltip.backgroundColor = "#17152D";
+    Chart.defaults.plugins.tooltip.titleColor = "#F5F3FF";
+    Chart.defaults.plugins.tooltip.bodyColor = "#D4CEE8";
+    Chart.defaults.plugins.tooltip.borderColor = "#3E376E";
     Chart.defaults.plugins.tooltip.borderWidth = 1;
     Chart.defaults.plugins.tooltip.padding = 10;
     Chart.defaults.plugins.tooltip.cornerRadius = 8;
@@ -128,7 +128,7 @@ document.addEventListener("DOMContentLoaded", () => {
           labels: ["Strong", "Developing", "Missing"],
           datasets: [{
             data: data.skillDistribution,
-            backgroundColor: [colors.emerald, colors.blue, isDark ? "#334155" : "#d4cde8"],
+            backgroundColor: [colors.emerald, colors.blue, isDark ? "#3E376E" : "#E7DFFF"],
             borderWidth: 2,
             borderColor: colors.surface,
           }],
@@ -223,7 +223,7 @@ document.addEventListener("DOMContentLoaded", () => {
           datasets: [{
             label: "Role alignment",
             data: data.skillScores,
-            backgroundColor: data.skillScores.map((s) => (s >= 100 ? colors.emerald : s > 0 ? colors.cyan : "#475569")),
+            backgroundColor: data.skillScores.map((s) => (s >= 100 ? colors.emerald : s > 0 ? colors.cyan : (isDark ? "#3E376E" : "#B8B2CF"))),
             borderRadius: 6,
             maxBarThickness: 18,
           }],
@@ -299,7 +299,7 @@ document.addEventListener("DOMContentLoaded", () => {
         type: "doughnut",
         data: {
           labels: ["Completed", "Open"],
-          datasets: [{ data: [data.completedTasks, data.openTasks], backgroundColor: [colors.emerald, isDark ? "#334155" : "#d4cde8"], borderWidth: 2, borderColor: colors.surface }],
+          datasets: [{ data: [data.completedTasks, data.openTasks], backgroundColor: [colors.emerald, isDark ? "#3E376E" : "#E7DFFF"], borderWidth: 2, borderColor: colors.surface }],
         },
         options: { ...baseOptions, cutout: "74%", plugins: { legend: { display: true, position: "bottom" } } },
       });
@@ -347,6 +347,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const simulated = Math.round(total / sliders.length);
       const current = Number(simGauge.dataset.current || 0);
       simGauge.style.setProperty("--progress", `${simulated}%`);
+      simGauge.classList.add("is-updating");
+      window.clearTimeout(simGauge._pulseTimer);
+      simGauge._pulseTimer = window.setTimeout(() => simGauge.classList.remove("is-updating"), 180);
       simValue.textContent = `${simulated}%`;
       const delta = simulated - current;
       simDelta.textContent = delta === 0 ? `${simulated}% · no change` : `${simulated}% · ${delta > 0 ? "+" : ""}${delta} pts`;

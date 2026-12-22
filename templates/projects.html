@@ -14,7 +14,11 @@
       <span>PROJECTS</span>
       <strong>{{ projects|length }}</strong>
     </div>
-    <button class="button button-primary" type="button" data-modal-open="#addProjectModal">{{ icon('plus', 15) }} New project</button>
+    {% if guest_mode %}
+      <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to add project &rarr;</a>
+    {% else %}
+      <button class="button button-primary" type="button" data-modal-open="#addProjectModal">{{ icon('plus', 15) }} New project</button>
+    {% endif %}
   </div>
 </section>
 
@@ -38,10 +42,12 @@
             <h2 style="font-size:18px;margin-top:8px;">{{ project['name'] }}</h2>
             {% if project['completion_date'] %}<small class="muted">{{ project['completion_date'] }}</small>{% endif %}
           </div>
+          {% if not guest_mode %}
           <form method="post" action="{{ url_for('main.delete_project', project_id=project['id']) }}" data-confirm="Remove {{ project['name'] }} from your portfolio?">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="icon-button" type="submit" aria-label="Delete project">×</button>
           </form>
+          {% endif %}
         </div>
 
         <p class="muted" style="font-size:13.5px;">{{ project['description'] or 'No project description added yet.' }}</p>
@@ -72,6 +78,7 @@
         <div class="project-card-links">
           {% if project['link'] %}<a href="{{ project['link'] }}" target="_blank" rel="noopener noreferrer">GitHub / Repo &nearr;</a>{% endif %}
           {% if project['demo_link'] %}<a href="{{ project['demo_link'] }}" target="_blank" rel="noopener noreferrer">Live demo &nearr;</a>{% endif %}
+          {% if not guest_mode %}
           <details class="record-edit" style="margin-left:auto;margin-top:0;width:100%;">
             <summary>Edit project</summary>
             <form method="post" class="form-stack record-edit-form">
@@ -102,6 +109,9 @@
               <button class="button button-small button-primary" type="submit">Save project</button>
             </form>
           </details>
+          {% elif not project['link'] and not project['demo_link'] %}
+            <span class="count-badge" style="font-size:11px;">Sample project (read-only)</span>
+          {% endif %}
         </div>
       </div>
     </article>
@@ -111,11 +121,16 @@
       <img class="empty-illustration" src="{{ url_for('static', filename='images/empty-project-portfolio.svg') }}" alt="A project card ready for your first portfolio entry" loading="lazy">
       <strong>Your portfolio starts with one project</strong>
       <p>Add a real project with its stack, links, and demonstrated skills to strengthen your career evidence map.</p>
-      <button class="button button-primary" type="button" data-modal-open="#addProjectModal">Add your first project</button>
+      {% if guest_mode %}
+        <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to add projects &rarr;</a>
+      {% else %}
+        <button class="button button-primary" type="button" data-modal-open="#addProjectModal">Add your first project</button>
+      {% endif %}
     </div>
   {% endif %}
 </section>
 
+{% if not guest_mode %}
 <!-- Dedicated Add Project Modal -->
 <dialog class="workspace-dialog workspace-dialog-wide" id="addProjectModal" aria-labelledby="addProjectTitle">
   <div class="dialog-header">
@@ -156,4 +171,5 @@
     </div>
   </form>
 </dialog>
+{% endif %}
 {% endblock %}

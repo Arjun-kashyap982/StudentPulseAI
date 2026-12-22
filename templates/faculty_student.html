@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ report.student.name }} — Faculty Student Report{% endblock %}
-{% block breadcrumb %}<a href="{{ url_for('main.faculty_dashboard') }}">Faculty</a> / {{ report.student.name }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('guest.demo_faculty' if guest_mode else 'main.faculty_dashboard') }}">Faculty</a> / {{ report.student.name }}{% endblock %}
 {% block content %}
 <section class="page-heading">
   <div>
@@ -9,7 +9,7 @@
     <p>{{ report.student.email }}{% if report.profile.college %} · {{ report.profile.college }}{% endif %}{% if report.profile.degree %} · {{ report.profile.degree }}{% endif %}</p>
   </div>
   <div class="heading-actions">
-    <a class="button button-secondary" href="{{ url_for('main.faculty_dashboard') }}">&larr; Cohort overview</a>
+    <a class="button button-secondary" href="{{ url_for('guest.demo_faculty' if guest_mode else 'main.faculty_dashboard') }}">&larr; Cohort overview</a>
     {% if guest_mode %}
       <span class="badge badge-blue">Sample report (read-only)</span>
     {% else %}
@@ -104,7 +104,18 @@
   </div>
 
   <!-- Right Column: Mentor Actions -->
-  <aside style="display:grid;gap:20px;">
+  <aside style="display:grid;gap:20px;align-content:start;">
+    {% if guest_mode %}
+    <section class="card">
+      <span class="eyebrow">FACULTY SHOWCASE · READ-ONLY</span>
+      <h2 style="margin:4px 0 10px;">Mentor actions disabled in demo</h2>
+      <p class="muted" style="font-size:13.5px;margin-bottom:16px;">You are viewing a fictional sample student report. Sending mentor feedback, assigning growth tasks, and exporting CSV reports are enabled for signed-in faculty accounts with explicitly assigned students.</p>
+      <div style="display:grid;gap:10px;">
+        <a class="button button-primary button-full" href="{{ url_for('main.login') }}">Sign in as faculty &rarr;</a>
+        <a class="button button-secondary button-full" href="{{ url_for('guest.demo_faculty') }}">&larr; Back to cohort overview</a>
+      </div>
+    </section>
+    {% else %}
     <section class="card">
       <span class="eyebrow">MENTOR FEEDBACK</span>
       <h2 style="margin:4px 0 12px;">Send feedback</h2>
@@ -156,6 +167,7 @@
         <button class="button button-secondary" type="submit">Assign task to student +</button>
       </form>
     </section>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}

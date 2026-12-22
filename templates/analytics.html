@@ -348,7 +348,7 @@
     </article>
 
     <article class="card chart-card">
-      <div class="card-top"><div><span class="eyebrow">WEEKLY TARGET</span><h2>Goal completion</h2></div><a class="subtle-link" href="{{ url_for('main.profile') }}">Edit goal &rarr;</a></div>
+      <div class="card-top"><div><span class="eyebrow">WEEKLY TARGET</span><h2>Goal completion</h2></div><a class="subtle-link" href="{{ url_for('main.profile') }}">{{ 'View profile' if guest_mode else 'Edit goal' }} &rarr;</a></div>
       <div class="chart-wrap"><canvas id="goalCompletionChart" aria-label="Weekly goal completion bar chart"></canvas></div>
       <p class="chart-footnote">{{ data.weekly_completed }} tasks completed vs {{ data.weekly_goal }} target.</p>
     </article>

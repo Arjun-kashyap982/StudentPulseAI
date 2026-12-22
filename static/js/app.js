@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
       "content",
-      theme === "dark" ? "#090f1c" : "#0f172a"
+      theme === "dark" ? "#121024" : "#17152D"
     );
     themeButtons.forEach((button) => {
       const icon = button.querySelector("[data-theme-icon]");

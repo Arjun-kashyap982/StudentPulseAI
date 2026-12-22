@@ -23,7 +23,11 @@
     </p>
   </div>
   <div class="heading-actions">
-    <a class="button button-secondary" href="{{ url_for('main.assessments') }}">Log assessment</a>
+    {% if guest_mode %}
+      <a class="button button-secondary" href="{{ url_for('main.assessments') }}">View assessments</a>
+    {% else %}
+      <a class="button button-secondary" href="{{ url_for('main.assessments') }}">Log assessment</a>
+    {% endif %}
     <a class="button button-ai" href="{{ url_for('main.career_advisor') }}">{{ icon('sparkles', 15) }} Career Advisor</a>
     <a class="button button-primary" href="{{ url_for('main.growth_plan') }}">Open growth plan</a>
   </div>
@@ -36,9 +40,9 @@
       <svg viewBox="0 0 120 120" class="overview-gauge-svg" aria-hidden="true">
         <defs>
           <linearGradient id="overviewReadinessGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#a78bfa"/>
-            <stop offset="55%" stop-color="#7c3aed"/>
-            <stop offset="100%" stop-color="#4f46e5"/>
+            <stop offset="0%" stop-color="#A993F8"/>
+            <stop offset="55%" stop-color="#7656E8"/>
+            <stop offset="100%" stop-color="#5E43CE"/>
           </linearGradient>
         </defs>
         <circle class="overview-gauge-track" cx="60" cy="60" r="50"/>
@@ -111,12 +115,14 @@
       <ol class="overview-task-list">
         {% for task in data.today_priorities %}
         <li>
+          {% if not guest_mode %}
           <form method="post" action="{{ url_for('main.growth_plan') }}" class="priority-complete-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="toggle">
             <input type="hidden" name="task_id" value="{{ task['id'] }}">
             <button class="check-button" type="submit" aria-label="Complete {{ task['title'] }}"></button>
           </form>
+          {% endif %}
           <div class="overview-task-copy">
             <strong>{{ task['title'] }}</strong>
             <small>{{ task['skill_name'] or 'General growth' }}{% if task['due_date'] %} · Due {{ task['due_date'] }}{% endif %}</small>
@@ -249,12 +255,16 @@
             <strong>Revisit {{ rev.name }}</strong>
             <p>{{ rev.days_since }} days since your last logged practice.</p>
           </div>
+          {% if guest_mode %}
+            <span class="badge badge-blue" style="white-space:nowrap;">Read-only</span>
+          {% else %}
           <form method="post" action="{{ url_for('main.skills') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="practice">
             <input type="hidden" name="skill_id" value="{{ rev.id }}">
             <button class="button button-small button-secondary" type="submit">Log practice</button>
           </form>
+          {% endif %}
         </div>
         {% endfor %}
       </div>
@@ -389,12 +399,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const d = JSON.parse(payload.textContent);
   const ctx = raw.getContext("2d");
   const styles = getComputedStyle(document.documentElement);
-  const tickColor = styles.getPropertyValue("--text-muted").trim() || "#64748b";
-  const gridColor = styles.getPropertyValue("--border").trim() || "#e6e2f2";
+  const tickColor = styles.getPropertyValue("--text-muted").trim() || "#77718A";
+  const gridColor = styles.getPropertyValue("--border").trim() || "#E7DFFF";
   const surfaceColor = styles.getPropertyValue("--bg-surface").trim() || "#ffffff";
   const grad = ctx.createLinearGradient(0, 0, 0, 170);
-  grad.addColorStop(0, "rgba(124, 58, 237, 0.28)");
-  grad.addColorStop(1, "rgba(124, 58, 237, 0.0)");
+  grad.addColorStop(0, "rgba(118, 86, 232, 0.28)");
+  grad.addColorStop(1, "rgba(118, 86, 232, 0.0)");
   new Chart(raw, {
     type: "line",
     data: {
@@ -402,13 +412,13 @@ document.addEventListener("DOMContentLoaded", () => {
       datasets: [{
         label: "Tasks completed",
         data: d.counts,
-        borderColor: "#7c3aed",
+        borderColor: "#7656E8",
         backgroundColor: grad,
         fill: true,
         tension: 0.35,
         borderWidth: 2.5,
         pointRadius: 3.5,
-        pointBackgroundColor: "#a78bfa",
+        pointBackgroundColor: "#9E88F6",
         pointBorderColor: surfaceColor,
         pointBorderWidth: 1.5,
       }],
@@ -419,9 +429,9 @@ document.addEventListener("DOMContentLoaded", () => {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: "#0f172a",
-          titleColor: "#f8fafc",
-          bodyColor: "#cbd5e1",
+          backgroundColor: "#17152D",
+          titleColor: "#F5F3FF",
+          bodyColor: "#D4CEE8",
           padding: 10,
           cornerRadius: 8,
         },

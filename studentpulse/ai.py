@@ -266,6 +266,38 @@ def parse_analytics_insights(content):
     return "\n".join(f"- {item.strip()}" for item in insights)
 
 
+def ai_provider_status():
+    """Return safe, non-secret status metadata for the configured AI provider."""
+    api_key = current_app.config.get("AI_API_KEY", "")
+    configured = (
+        isinstance(api_key, str)
+        and bool(api_key.strip())
+        and not any(ch in api_key for ch in "\r\n")
+    )
+    base_url = str(current_app.config.get("AI_BASE_URL", "") or "").strip()
+    model = str(current_app.config.get("AI_MODEL", "") or "").strip()
+    host = ""
+    try:
+        host = (urlsplit(base_url).hostname or "").lower()
+    except ValueError:
+        host = ""
+    if "generativelanguage.googleapis.com" in host:
+        provider_label = "Google Gemini (OpenAI-compatible)"
+    elif "api.openai.com" in host:
+        provider_label = "OpenAI"
+    elif "api.groq.com" in host:
+        provider_label = "Groq"
+    elif host:
+        provider_label = f"OpenAI-compatible ({host})"
+    else:
+        provider_label = "Unconfigured"
+    return {
+        "configured": configured,
+        "provider_label": provider_label if configured else "Not configured",
+        "model": model if configured else "",
+    }
+
+
 def parse_interview_evaluation(content):
     try:
         result = json.loads(_strip_json_fence(content))
@@ -273,8 +305,11 @@ def parse_interview_evaluation(content):
             raise TypeError
         score = result["score"]
         strengths = result.get("strengths", "")
+        weaknesses = result.get("weaknesses", "")
         improvements = result.get("improvements", "")
         feedback = result["feedback"]
+        sample_answer = result.get("sample_answer", "")
+        follow_up_question = result.get("follow_up_question", "")
     except (json.JSONDecodeError, KeyError, TypeError) as exc:
         raise AIServiceError("The AI returned an invalid interview evaluation. Please try again.") from exc
 
@@ -284,17 +319,27 @@ def parse_interview_evaluation(content):
         or not 0 <= score <= 100
         or not isinstance(strengths, str)
         or len(strengths.strip()) > 600
+        or not isinstance(weaknesses, str)
+        or len(weaknesses.strip()) > 600
         or not isinstance(improvements, str)
         or len(improvements.strip()) > 600
         or not isinstance(feedback, str)
         or not feedback.strip()
         or len(feedback.strip()) > 1500
+        or not isinstance(sample_answer, str)
+        or len(sample_answer.strip()) > 1500
+        or not isinstance(follow_up_question, str)
+        or len(follow_up_question.strip()) > 500
     ):
         raise AIServiceError("The AI returned an invalid interview evaluation. Please try again.")
 
     return {
         "score": score,
+        "score_out_of_10": round(score / 10, 1),
         "strengths": strengths.strip(),
+        "weaknesses": weaknesses.strip(),
         "improvements": improvements.strip(),
         "feedback": feedback.strip(),
+        "sample_answer": sample_answer.strip(),
+        "follow_up_question": follow_up_question.strip(),
     }

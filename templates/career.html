@@ -24,9 +24,14 @@
     <input type="search" data-list-search="#careerRoleGrid" placeholder="Filter career roles…" aria-label="Search career paths" style="max-width:240px;">
   </div>
 
+  {% if not guest_mode %}
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="career_goal" id="selectedRole" value="{{ profile['career_goal'] }}">
+  {% else %}
+  <div class="career-guest-explorer">
+    <input type="hidden" id="selectedRole" value="{{ profile['career_goal'] }}">
+  {% endif %}
     <div class="career-role-grid" id="careerRoleGrid">
       {% set best_match = career_matches|sort(attribute='match', reverse=True)|first %}
       {% for path in career_matches %}
@@ -58,9 +63,17 @@
         <strong>Selected pathway: <span id="roleLabel" style="color:var(--accent);">{{ profile['career_goal'] or 'Choose a pathway above' }}</span></strong>
         <small>Click any pathway above to inspect its required skills and prerequisite sequence below.</small>
       </div>
-      <button class="button button-primary" type="submit">Save career goal &rarr;</button>
+      {% if guest_mode %}
+        <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to save career goal &rarr;</a>
+      {% else %}
+        <button class="button button-primary" type="submit">Save career goal &rarr;</button>
+      {% endif %}
     </div>
+  {% if not guest_mode %}
   </form>
+  {% else %}
+  </div>
+  {% endif %}
 </section>
 
 <section class="section-block" aria-label="Career path details">

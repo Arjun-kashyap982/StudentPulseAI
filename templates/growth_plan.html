@@ -10,6 +10,10 @@
     <p>{% if profile['career_goal'] %}Weekly goals, sequenced learning tasks, deadlines, and streaks for your {{ profile['career_goal'] }} pathway.{% else %}Choose a career goal to generate a starter plan, or create custom learning tasks below.{% endif %}</p>
   </div>
   <div class="heading-actions">
+    {% if guest_mode %}
+      <span class="badge badge-blue">Sample plan (read-only)</span>
+      <a class="button button-primary" href="{{ url_for('main.login') }}">Sign in to edit plan &rarr;</a>
+    {% else %}
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="adapt">
@@ -17,6 +21,7 @@
     </form>
     {% if ai_configured %}
       <a class="button button-ai" href="#aiRoadmapGenerator">{{ icon('sparkles', 15) }} Generate AI roadmap</a>
+    {% endif %}
     {% endif %}
   </div>
 </section>
@@ -83,7 +88,7 @@
   <div>
     <span class="eyebrow">RULE-BASED ADAPTIVE ENGINE &amp; WEEKLY GOAL ({{ profile['weekly_task_goal'] }} TASKS / 7D)</span>
     <h2 style="font-size:18px;margin-top:4px;">Learn, practice, and recalibrate</h2>
-    <p class="muted" style="font-size:13.5px;margin-top:4px;">Click “Auto-adapt plan from performance” anytime to add targeted tasks for low assessment scores, decaying skills, or missing role foundations.</p>
+    <p class="muted" style="font-size:13.5px;margin-top:4px;">{% if guest_mode %}Sign in to auto-adapt targeted tasks for low assessment scores, decaying skills, or missing role foundations.{% else %}Click “Auto-adapt plan from performance” anytime to add targeted tasks for low assessment scores, decaying skills, or missing role foundations.{% endif %}</p>
   </div>
   <img src="{{ url_for('static', filename='images/growth-learning.svg') }}" alt="Open book with a growing plant representing learning and progress" loading="lazy" style="width:92px;height:auto;flex:0 0 auto;">
 </section>
@@ -130,6 +135,7 @@
                 {% if task['due_date'] %}<span>Due {{ task['due_date'] }}</span>{% endif %}
                 {% if task['role'] %}<span>{{ task['role'] }}</span>{% endif %}
               </div>
+              {% if not guest_mode %}
               <details class="task-edit">
                 <summary>Edit task</summary>
                 <form method="post" class="form-grid inline-edit">
@@ -151,13 +157,16 @@
                   <div style="display:flex;align-items:end;"><button class="button button-small button-secondary" type="submit">Save changes</button></div>
                 </form>
               </details>
+              {% endif %}
             </div>
+            {% if not guest_mode %}
             <form method="post" data-confirm="Remove this task from your growth plan?">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="task_id" value="{{ task['id'] }}">
               <button class="icon-button" type="submit" aria-label="Delete task">×</button>
             </form>
+            {% endif %}
           </article>
           {% endfor %}
         </div>
@@ -208,12 +217,14 @@
           <span class="priority-pill {{ p_level|lower }}" style="margin-bottom:10px;">{{ p_level }}</span>
           {% for t in tasks if t['priority'] == p_level and not t['completed'] %}
             <div style="display:flex;align-items:flex-start;gap:10px;padding:11px;margin-top:8px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow-sm);">
+              {% if not guest_mode %}
               <form method="post" style="margin-top:2px;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="toggle">
                 <input type="hidden" name="task_id" value="{{ t['id'] }}">
                 <button class="check-button" type="submit" aria-label="Complete {{ t['title'] }}"></button>
               </form>
+              {% endif %}
               <div>
                 <strong style="font-size:13.5px;display:block;">{{ t['title'] }}</strong>
                 <small class="muted">{{ t['skill_name'] or 'General' }} · {{ t['estimated_minutes'] }}m{% if t['due_date'] %} · Due {{ t['due_date'] }}{% endif %}</small>
@@ -251,6 +262,7 @@
     {% endif %}
   </div>
 
+  {% if not guest_mode %}
   <aside class="card sticky-panel">
     <div class="card-top">
       <div>
@@ -285,6 +297,7 @@
       <button class="button button-primary" type="submit">Add to plan +</button>
     </form>
   </aside>
+  {% endif %}
 </div>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/growth_plan_ai.js') }}" defer></script>{% endblock %}

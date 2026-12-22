@@ -59,16 +59,29 @@ To restore the demo profile, sign in as the demo account and choose **Settings �
 
 Career Advisor is an interactive, rules-based feature that uses the signed-in student's saved career goal, readiness, and skill gaps to offer skill, placement, resume, and interview guidance. It works without an AI provider or `AI_API_KEY`. Messages and replies are stored in the application database per account and conversation; they are not sent to an external AI service.
 
-Optional provider-backed features include growth-plan generation, analytics explanations, and mock-interview question generation/evaluation. To enable those features, set a provider key in PowerShell before starting the Flask app:
+Optional provider-backed features include growth-plan generation, analytics explanations, and Mock Interview Studio (categories: `Technical`, `HR`, `Project-based`, `DSA/Coding`, `Resume-based`, `Situational`, with score out of 10, strengths, weaknesses, improvements, sample answer, follow-up question, and persisted progress tracking). The integration uses the standard **OpenAI-compatible Chat Completions protocol** (`POST {AI_BASE_URL}/chat/completions`), so it works with **OpenAI**, **Google Gemini (OpenAI-compatible endpoint)**, Groq, or any compatible provider.
+
+To enable those features locally, set the variables in your private `.env` file or PowerShell session before starting Flask:
 
 ```powershell
-$env:AI_API_KEY = "your-provider-key"
+# Option 1: OpenAI (default)
+$env:AI_API_KEY = "your-openai-api-key"
+$env:AI_BASE_URL = "https://api.openai.com/v1"
+$env:AI_MODEL = "gpt-4o-mini"
+
+# Option 2: Google Gemini (OpenAI-compatible endpoint)
+# $env:AI_API_KEY = "your-gemini-api-key"
+# $env:AI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+# $env:AI_MODEL = "gemini-2.0-flash"
+
 .\.venv\Scripts\python.exe app.py
 ```
 
-By default, the app uses the OpenAI API and `gpt-4o-mini`. Set `AI_BASE_URL` and `AI_MODEL` in the server environment to use a compatible provider. `AI_TIMEOUT_SECONDS` defaults to 30 and accepts values from 1 to 120. Never put a real key in `.env.example`, source control, or browser code. For a hosted deployment, configure these values as private environment variables in the hosting service.
+For Vercel deployments, add `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL` under **Project Settings → Environment Variables** and redeploy. `AI_TIMEOUT_SECONDS` defaults to `30` (range `1`–`120`). Never put a real key in `.env.example`, source control, logs, or browser code.
 
-The provider integration uses the OpenAI-compatible Chat Completions protocol; it does not include a Gemini-specific client. Gemini can only be used with a compatible endpoint and model. Provider prompts treat user-supplied content as untrusted data and request constrained text or JSON; response envelopes and feature-specific outputs are validated before display or persistence. Growth-plan prompts include the selected career goal, readiness, role-skill gaps, assessment/calibration aggregates, and review-due skill names. Analytics explanations send selected-role skill alignment and assessment/task aggregates. Mock-interview prompts send the role, selected skill and difficulty, plus the question and answer when evaluating. These provider features exclude account identity, college, profile notes, project descriptions, and skill evidence; an interview answer is sent because it is required for evaluation. Provider timeouts, throttling, outages, and invalid responses produce explicit errors instead of fabricated output. Readiness scoring, dashboard recommendations, Career Advisor guidance, analytics calculations, interventions, and adaptive tasks are deterministic rules-based features, not LLM output. Chat retention is account-scoped and opt-in cleanup is described below.
+When `AI_API_KEY` is not configured, Mock Interview Studio stays accessible and explicitly shows the unconfigured provider warning alongside a clearly labelled **Rules-Based Practice Mode (Not AI-Generated)** with static prompts and a manual self-review checklist—it never fabricates AI scores or responses.
+
+Provider prompts treat user-supplied content as untrusted data and request constrained text or JSON; response envelopes and feature-specific outputs are validated before display or persistence. Growth-plan prompts include the selected career goal, readiness, role-skill gaps, assessment/calibration aggregates, and review-due skill names. Analytics explanations send selected-role skill alignment and assessment/task aggregates. Mock-interview prompts send the category, role, selected skill and difficulty, plus the question and answer when evaluating. These provider features exclude account identity, college, profile notes, project descriptions, and skill evidence; an interview answer is sent because it is required for evaluation. Provider timeouts, invalid keys, throttling, outages, and invalid responses produce explicit HTTP errors instead of fabricated output. Readiness scoring, dashboard recommendations, Career Advisor guidance, analytics calculations, interventions, and adaptive tasks are deterministic rules-based features, not LLM output. Chat retention is account-scoped and opt-in cleanup is described below.
 
 ### Student data and retention
 
@@ -76,11 +89,37 @@ The configured SQLite or PostgreSQL database stores account name and email, a We
 
 Career Advisor conversation history is retained until a student clears a thread, deletes their account, or an administrator configures and runs the opt-in cleanup described above. No automatic purge runs at startup. Career Advisor messages are not sent to an external AI provider. Other student records are retained until the student deletes their account or an operator handles them under the deployment's retention policy. Email and optional AI-provider services are external processors when configured; review their policies and contract terms before sending real student data.
 
-### Public Guest Demo Mode
+### Public Entry Page & Guest Demo Mode
 
-Opening `/` (or `/demo`) without logging in takes visitors directly to a **read-only Public Guest Demo Mode** backed by an isolated in-memory SQLite database (`PRAGMA query_only = ON`) with strictly fictional sample data (`@studentpulse.invalid`). Visitors can explore the student dashboard, skills, skill-gap analysis, projects, certifications, assessments, growth plan, analytics, What-If simulator, rules-based Career Advisor, API Explorer, and the **Faculty Showcase** (`/demo/faculty`). No login, registration, or `SEED_DEMO_DATA=1` is required. All guest page routes are `GET`-only (`POST`/`PUT`/`PATCH`/`DELETE` return `405`), guest Career Advisor chat is stateless with zero database writes, and private student/faculty accounts and routes remain fully protected.
+Opening `/` without logging in opens the **Welcome Entry Page** (`"Your Journey. Your Skills. Your Future."`) with a one-click **Start Your Journey →** button that enters the **read-only Public Guest Demo Mode** (`/demo/dashboard`). Guest Demo Mode is backed by an isolated in-memory SQLite database (`PRAGMA query_only = ON`) with strictly fictional sample data (`@studentpulse.invalid`) and zero fake `example.com` links.
 
-The original marketing landing page remains available at `/landing`.
+| Route | Access | Purpose |
+| --- | --- | --- |
+| `/` | Public | Modern welcome entry page with one-click Guest Demo button |
+| `/demo/dashboard` | Public (read-only) | Sample student dashboard (`58%` readiness) |
+| `/demo/skills`, `/demo/gap-analysis` | Public (read-only) | Sample skills, retention, and SVG dependency graph |
+| `/demo/projects`, `/demo/certifications`, `/demo/assessments` | Public (read-only) | Sample portfolio and assessment diagnostics |
+| `/demo/growth-plan`, `/demo/analytics` | Public (read-only) | Sample growth timeline, charts, and What-If simulator |
+| `/demo/career-advisor` | Public (stateless) | Rules-based Career Advisor (`POST /demo/api/chat`, zero DB writes) |
+| `/demo/faculty`, `/demo/faculty/students/<id>` | Public (read-only) | Sample faculty cohort dashboard & student reports |
+| `/login`, `/register`, `/forgot-password` | Public | Private account authentication & optional password recovery |
+| `/dashboard`, `/skills`, `/faculty`, `/api/v1/*` | Authenticated | Full read/write account-scoped student & faculty workspace |
+
+No login, registration, or `SEED_DEMO_DATA=1` is required for public exploration. All guest page routes are `GET`-only (`POST`/`PUT`/`PATCH`/`DELETE` return `405`), mutation controls are hidden in Guest Demo Mode, and private student/faculty accounts and routes remain fully protected. `API Explorer` and `System Architecture` are hidden from public Guest Demo navigation. The original marketing landing page remains at `/landing`.
+
+### Rules-Based Features vs. Optional AI-Provider Features
+
+| Feature | Engine | Requires `AI_API_KEY`? |
+| --- | --- | --- |
+| Role readiness scoring (`58%` sample) & Skill Gap Map | Deterministic rules | **No** |
+| Career Advisor (`/career-advisor`, `/demo/career-advisor`) | Deterministic rules | **No** |
+| Analytics charts, Digital Twin, calibration & retention | Deterministic SQL aggregates | **No** |
+| What-If readiness simulator | Client-side calculation | **No** |
+| Adaptive growth plan & interventions | Deterministic rules | **No** |
+| Faculty cohort analytics & mentoring reports | Deterministic SQL aggregates | **No** |
+| AI Analytics Insights synthesis | OpenAI-compatible LLM | **Yes** |
+| AI Growth Plan roadmap generator | OpenAI-compatible LLM | **Yes** |
+| Mock Interview Studio (question & answer evaluation) | OpenAI-compatible LLM | **Yes** |
 
 ### Email verification and password recovery
 
