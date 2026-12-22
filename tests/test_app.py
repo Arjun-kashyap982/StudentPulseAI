@@ -2418,12 +2418,16 @@ class StudentPulseTestCase(unittest.TestCase):
         self.assertEqual(dash.status_code, 200)
         self.assertIn(b"Start 3-step setup", dash.data)
         self.assertNotIn(b"AI_API_KEY", dash.data)
-        self.assertNotIn(b'class="nav-link" href="/api-docs"', dash.data)
-        self.assertNotIn(b'class="nav-link" href="/architecture"', dash.data)
-        # Technical links & AI config remain accessible in Settings
+        # API Explorer and Architecture must NOT appear anywhere in student nav, palette, or Settings
+        self.assertNotIn(b"API Explorer", dash.data)
+        self.assertNotIn(b"System Architecture", dash.data)
+        self.assertNotIn(b'href="/api-docs"', dash.data)
+        self.assertNotIn(b'href="/architecture"', dash.data)
         settings = client.get("/settings")
-        self.assertIn(b"API Explorer", settings.data)
-        self.assertIn(b"System Architecture", settings.data)
+        self.assertNotIn(b"API Explorer", settings.data)
+        self.assertNotIn(b"System Architecture", settings.data)
+        self.assertNotIn(b'href="/api-docs"', settings.data)
+        self.assertNotIn(b'href="/architecture"', settings.data)
         self.assertIn(b"AI_API_KEY", settings.data)
 
         # Actionable achievements link to the right modules with unlock hints
@@ -2472,6 +2476,18 @@ class StudentPulseTestCase(unittest.TestCase):
         self.assertIn(b"Explore Demo", anon.get("/login").data)
         self.assertIn(b"Explore Demo", anon.get("/register").data)
         self.assertIn(b"Exit demo", anon.get("/demo/dashboard").data)
+
+        # Authenticated faculty nav & command palette also exclude API Explorer and Architecture
+        fac = self.app.test_client()
+        fac.post("/login", data={"email": "faculty@studentpulse.ai", "password": "Faculty1234!"})
+        fac_dash = fac.get("/faculty")
+        self.assertEqual(fac_dash.status_code, 200)
+        for forbidden in (b"API Explorer", b"System Architecture", b'href="/api-docs"', b'href="/architecture"'):
+            self.assertNotIn(forbidden, fac_dash.data)
+
+        # Underlying routes remain preserved (not deleted) for future portfolio/dev use
+        self.assertEqual(client.get("/api-docs").status_code, 200)
+        self.assertEqual(client.get("/architecture").status_code, 200)
 
 
 if __name__ == "__main__":

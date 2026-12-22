@@ -60,14 +60,8 @@
             {% endif %}
           </div>
           {% if not guest_mode %}
-          <div class="nav-group">
-            <div class="nav-label">DEVELOPER TOOLS</div>
-            <a class="nav-link {% if request.endpoint == 'main.api_docs' %}active{% endif %}" href="{{ url_for('main.api_docs') }}" title="API Explorer">
-              <span class="nav-icon">{{ icon('api', 17) }}</span><span class="nav-text">API Explorer</span>
-            </a>
-            <a class="nav-link {% if request.endpoint == 'main.architecture' %}active{% endif %}" href="{{ url_for('main.architecture') }}" title="System Architecture">
-              <span class="nav-icon">{{ icon('architecture', 17) }}</span><span class="nav-text">System Architecture</span>
-            </a>
+          <div class="nav-group nav-group-secondary">
+            <div class="nav-label">ACCOUNT</div>
             <a class="nav-link {% if request.endpoint == 'main.settings' %}active{% endif %}" href="{{ url_for('main.settings') }}" title="Settings">
               <span class="nav-icon">{{ icon('settings', 17) }}</span><span class="nav-text">Settings</span>
             </a>
@@ -325,8 +319,7 @@
           {% set search_links = [
             ('main.faculty_dashboard', 'Faculty Command Center'),
             ('main.faculty_export_cohort', 'Export Cohort CSV'),
-            ('main.architecture', 'System Architecture'),
-            ('main.api_docs', 'API Explorer')
+            ('main.settings', 'Settings')
           ] %}
         {% endif %}
       {% elif guest_mode %}
@@ -358,7 +351,7 @@
           ('main.certifications', 'Certifications Gallery'),
           ('main.assessments', 'Assessments Log'),
           ('main.mock_interview', 'Mock Interview Studio'),
-          ('main.settings', 'Settings & Developer Tools')
+          ('main.settings', 'Settings')
         ] %}
       {% endif %}
       {% for endpoint, label in search_links %}

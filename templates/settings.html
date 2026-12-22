@@ -77,21 +77,17 @@
 </section>
 
 <section class="card section-block">
-  <span class="eyebrow">DEVELOPER &amp; AI CONFIGURATION</span>
-  <h2 style="margin:6px 0 8px;">Optional AI provider &amp; technical tools</h2>
+  <span class="eyebrow">AI CONFIGURATION</span>
+  <h2 style="margin:6px 0 8px;">Optional AI provider status</h2>
   <p class="muted" style="font-size:13.5px;margin-bottom:14px;">
     Status:
     <strong style="color:{{ 'var(--emerald)' if ai_status.configured else 'var(--amber)' }};">
       {% if ai_status.configured %}Configured ({{ ai_status.provider_label }}{% if ai_status.model %} · {{ ai_status.model }}{% endif %}){% else %}Not configured (rules-based features remain active){% endif %}
     </strong>
   </p>
-  <p class="muted" style="font-size:13px;margin-bottom:14px;">
+  <p class="muted" style="font-size:13px;">
     To enable optional provider-backed features (AI insights, roadmap generator, and Mock Interview evaluation), configure <code>AI_API_KEY</code>, <code>AI_BASE_URL</code>, and <code>AI_MODEL</code> (plus optional <code>AI_TIMEOUT_SECONDS</code>) in your private server environment (local <code>.env</code> or hosting environment variables). Supports OpenAI and Google Gemini (OpenAI-compatible endpoint). Never place keys in source control or browser code.
   </p>
-  <div style="display:flex;flex-wrap:wrap;gap:10px;">
-    <a class="button button-small button-secondary" href="{{ url_for('main.api_docs') }}">API Explorer &rarr;</a>
-    <a class="button button-small button-secondary" href="{{ url_for('main.architecture') }}">System Architecture &rarr;</a>
-  </div>
 </section>
 
 <section class="card section-block">
