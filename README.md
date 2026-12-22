@@ -76,11 +76,37 @@ The configured SQLite or PostgreSQL database stores account name and email, a We
 
 Career Advisor conversation history is retained until a student clears a thread, deletes their account, or an administrator configures and runs the opt-in cleanup described above. No automatic purge runs at startup. Career Advisor messages are not sent to an external AI provider. Other student records are retained until the student deletes their account or an operator handles them under the deployment's retention policy. Email and optional AI-provider services are external processors when configured; review their policies and contract terms before sending real student data.
 
-### Public Guest Demo Mode
+### Public Entry Page & Guest Demo Mode
 
-Opening `/` (or `/demo`) without logging in takes visitors directly to a **read-only Public Guest Demo Mode** backed by an isolated in-memory SQLite database (`PRAGMA query_only = ON`) with strictly fictional sample data (`@studentpulse.invalid`). Visitors can explore the student dashboard, skills, skill-gap analysis, projects, certifications, assessments, growth plan, analytics, What-If simulator, rules-based Career Advisor, API Explorer, and the **Faculty Showcase** (`/demo/faculty`). No login, registration, or `SEED_DEMO_DATA=1` is required. All guest page routes are `GET`-only (`POST`/`PUT`/`PATCH`/`DELETE` return `405`), guest Career Advisor chat is stateless with zero database writes, and private student/faculty accounts and routes remain fully protected.
+Opening `/` without logging in opens the **Welcome Entry Page** (`"Your Journey. Your Skills. Your Future."`) with a one-click **Start Your Journey →** button that enters the **read-only Public Guest Demo Mode** (`/demo/dashboard`). Guest Demo Mode is backed by an isolated in-memory SQLite database (`PRAGMA query_only = ON`) with strictly fictional sample data (`@studentpulse.invalid`) and zero fake `example.com` links.
 
-The original marketing landing page remains available at `/landing`.
+| Route | Access | Purpose |
+| --- | --- | --- |
+| `/` | Public | Modern welcome entry page with one-click Guest Demo button |
+| `/demo/dashboard` | Public (read-only) | Sample student dashboard (`58%` readiness) |
+| `/demo/skills`, `/demo/gap-analysis` | Public (read-only) | Sample skills, retention, and SVG dependency graph |
+| `/demo/projects`, `/demo/certifications`, `/demo/assessments` | Public (read-only) | Sample portfolio and assessment diagnostics |
+| `/demo/growth-plan`, `/demo/analytics` | Public (read-only) | Sample growth timeline, charts, and What-If simulator |
+| `/demo/career-advisor` | Public (stateless) | Rules-based Career Advisor (`POST /demo/api/chat`, zero DB writes) |
+| `/demo/faculty`, `/demo/faculty/students/<id>` | Public (read-only) | Sample faculty cohort dashboard & student reports |
+| `/login`, `/register`, `/forgot-password` | Public | Private account authentication & optional password recovery |
+| `/dashboard`, `/skills`, `/faculty`, `/api/v1/*` | Authenticated | Full read/write account-scoped student & faculty workspace |
+
+No login, registration, or `SEED_DEMO_DATA=1` is required for public exploration. All guest page routes are `GET`-only (`POST`/`PUT`/`PATCH`/`DELETE` return `405`), mutation controls are hidden in Guest Demo Mode, and private student/faculty accounts and routes remain fully protected. `API Explorer` and `System Architecture` are hidden from public Guest Demo navigation. The original marketing landing page remains at `/landing`.
+
+### Rules-Based Features vs. Optional AI-Provider Features
+
+| Feature | Engine | Requires `AI_API_KEY`? |
+| --- | --- | --- |
+| Role readiness scoring (`58%` sample) & Skill Gap Map | Deterministic rules | **No** |
+| Career Advisor (`/career-advisor`, `/demo/career-advisor`) | Deterministic rules | **No** |
+| Analytics charts, Digital Twin, calibration & retention | Deterministic SQL aggregates | **No** |
+| What-If readiness simulator | Client-side calculation | **No** |
+| Adaptive growth plan & interventions | Deterministic rules | **No** |
+| Faculty cohort analytics & mentoring reports | Deterministic SQL aggregates | **No** |
+| AI Analytics Insights synthesis | OpenAI-compatible LLM | **Yes** |
+| AI Growth Plan roadmap generator | OpenAI-compatible LLM | **Yes** |
+| Mock Interview Studio (question & answer evaluation) | OpenAI-compatible LLM | **Yes** |
 
 ### Email verification and password recovery
 

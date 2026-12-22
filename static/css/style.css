@@ -2114,9 +2114,32 @@ input:disabled {
   }
 }
 
+/* ── Guest Demo Read-Only Control Hiding (Preserves Navigation & Reading) ─ */
+body[data-guest-mode="true"] [data-modal-open],
+body[data-guest-mode="true"] form:not([method="get"]):not(#aiChatForm),
+body[data-guest-mode="true"] .record-edit,
+body[data-guest-mode="true"] .skill-details form,
+body[data-guest-mode="true"] .task-toggle-form,
+body[data-guest-mode="true"] .priority-complete-form,
 body[data-guest-mode="true"] button:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
+  display: none !important;
+}
+
+/* Keep career explorer cards clickable for previewing role details without a save bar */
+body[data-guest-mode="true"] .career-sticky-actions {
+  display: none !important;
+}
+
+body[data-guest-mode="true"] .plan-layout {
+  grid-template-columns: 1fr;
+}
+
+body[data-guest-mode="true"] .overview-task-list li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+body[data-guest-mode="true"] .plan-task {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* ── Unified Deep Navy + Electric Purple + Soft Lavender Polish ──────────── */
@@ -2157,6 +2180,135 @@ body[data-guest-mode="true"] button:disabled {
   background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%);
   color: #ffffff;
   border-color: transparent;
+}
+
+/* ── Balanced, Lightweight Animations (GPU-composited, zero layout shift) ── */
+@keyframes spFadeRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spBarScale {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes spNodePop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes spRingSweep {
+  from {
+    stroke-dashoffset: 314.16;
+  }
+}
+
+/* Dashboard staggered entrance & smooth readiness ring sweep */
+.overview-hero,
+.kpi-strip,
+.overview-workspace,
+.overview-band {
+  animation: spFadeRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kpi-strip { animation-delay: 0.06s; }
+.overview-workspace { animation-delay: 0.12s; }
+.overview-band { animation-delay: 0.18s; }
+
+.overview-gauge-fill {
+  animation: spRingSweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Skill Gap bars & interactive SVG dependency graph nodes */
+.progress-track > i {
+  transform-origin: left center;
+  animation: spBarScale 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.graph-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spNodePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.graph-node:hover {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 6px 12px rgba(109, 40, 217, 0.18));
+}
+
+.graph-node.is-selected rect {
+  stroke: #6d28d9;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 6px 14px rgba(109, 40, 217, 0.25));
+}
+
+/* Analytics tab panel transitions & What-If simulator smoothness */
+.analytics-panel:not([hidden]) {
+  animation: spFadeRise 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.gauge-ring {
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.gauge-ring.is-updating {
+  transform: scale(1.03);
+}
+
+/* Growth Plan task & 14-day calendar transitions */
+.plan-task {
+  animation: spFadeRise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: opacity 0.22s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.plan-task.is-complete {
+  opacity: 0.72;
+}
+
+.calendar-day-cell {
+  animation: spFadeRise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.calendar-day-cell:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Subtle navigation & button press micro-interactions */
+.nav-link {
+  transition: color 0.16s ease, background 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
+}
+
+.nav-link:hover:not(.active) {
+  transform: translateX(2px);
+}
+
+.button {
+  transition: transform 0.16s ease, background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {

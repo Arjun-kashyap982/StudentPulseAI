@@ -124,16 +124,35 @@ class GuestDemoModeTestCase(unittest.TestCase):
         student_report_html = self.client.get("/demo/faculty/students/1").data
         self.assertNotIn(b"/export.csv", student_report_html)
         self.assertNotIn(b"Export Student CSV", student_report_html)
-        # Mock Interview Studio, API Explorer, and Architecture are hidden from guest navigation
+        # Verify API Explorer and System Architecture are absent across ALL guest pages
+        for guest_page in (
+            "/demo/dashboard",
+            "/demo/skills",
+            "/demo/gap-analysis",
+            "/demo/growth-plan",
+            "/demo/analytics",
+            "/demo/projects",
+            "/demo/certifications",
+            "/demo/assessments",
+            "/demo/career-advisor",
+            "/demo/faculty",
+            "/demo/faculty/students/1",
+        ):
+            pdata = self.client.get(guest_page).data
+            self.assertNotIn(b'href="/demo/api-docs"', pdata, f"API Explorer leaked on {guest_page}")
+            self.assertNotIn(b'href="/demo/architecture"', pdata, f"Architecture leaked on {guest_page}")
+            self.assertNotIn(b"API Explorer", pdata, f"API Explorer text leaked on {guest_page}")
+            self.assertNotIn(b"System Architecture", pdata, f"Architecture text leaked on {guest_page}")
         home_data = self.client.get("/demo/dashboard").data
         self.assertNotIn(b'href="/demo/mock-interview"', home_data)
-        self.assertNotIn(b'href="/demo/api-docs"', home_data)
-        self.assertNotIn(b'href="/demo/architecture"', home_data)
-        self.assertNotIn(b"API Explorer", home_data)
-        self.assertNotIn(b"System Architecture", home_data)
-        self.assertNotIn(b'href="/demo/api-docs"', faculty_html)
-        self.assertNotIn(b'href="/demo/architecture"', faculty_html)
         self.assertIn(b"Currently unavailable in Guest Demo Mode", self.client.get("/demo/mock-interview").data)
+
+        # Guest CSS must hide mutation controls without touching authenticated views
+        css_data = self.client.get("/static/css/style.css").data
+        self.assertIn(b'body[data-guest-mode="true"] [data-modal-open]', css_data)
+        self.assertIn(b'body[data-guest-mode="true"] form:not([method="get"]):not(#aiChatForm)', css_data)
+        self.assertIn(b"spRingSweep", css_data)
+        self.assertIn(b"prefers-reduced-motion", css_data)
 
     def test_guest_mode_blocks_writes_and_never_touches_real_database(self):
         # Insert a real private user to confirm guest mode never leaks or modifies it.

@@ -347,6 +347,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const simulated = Math.round(total / sliders.length);
       const current = Number(simGauge.dataset.current || 0);
       simGauge.style.setProperty("--progress", `${simulated}%`);
+      simGauge.classList.add("is-updating");
+      window.clearTimeout(simGauge._pulseTimer);
+      simGauge._pulseTimer = window.setTimeout(() => simGauge.classList.remove("is-updating"), 180);
       simValue.textContent = `${simulated}%`;
       const delta = simulated - current;
       simDelta.textContent = delta === 0 ? `${simulated}% · no change` : `${simulated}% · ${delta > 0 ? "+" : ""}${delta} pts`;

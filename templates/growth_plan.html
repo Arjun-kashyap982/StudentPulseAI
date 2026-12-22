@@ -251,6 +251,7 @@
     {% endif %}
   </div>
 
+  {% if not guest_mode %}
   <aside class="card sticky-panel">
     <div class="card-top">
       <div>
@@ -285,6 +286,7 @@
       <button class="button button-primary" type="submit">Add to plan +</button>
     </form>
   </aside>
+  {% endif %}
 </div>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/growth_plan_ai.js') }}" defer></script>{% endblock %}
