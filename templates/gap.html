@@ -176,7 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const ns = "http://www.w3.org/2000/svg";
   const defs = document.createElementNS(ns, "defs");
-  defs.innerHTML = `<marker id="arrowReady" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+  defs.innerHTML = `<marker id="arrowReady" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
     <marker id="arrowPending" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/></marker>`;
   svg.appendChild(defs);
 
@@ -189,7 +189,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const cx = (x1 + x2) / 2;
     path.setAttribute("d", `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`);
     path.setAttribute("fill", "none");
-    path.setAttribute("stroke", e.ready ? "#2563eb" : "#cbd5e1");
+    path.setAttribute("stroke", e.ready ? "#7c3aed" : "#cbd5e1");
     path.setAttribute("stroke-width", e.ready ? "2" : "1.6");
     path.setAttribute("marker-end", e.ready ? "url(#arrowReady)" : "url(#arrowPending)");
     svg.appendChild(path);
@@ -197,7 +197,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const statusColors = {
     Strong: {fill: "#ecfdf5", stroke: "#10b981", title: "#065f46", sub: "#047857"},
-    Developing: {fill: "#eff6ff", stroke: "#3b82f6", title: "#1e3a8a", sub: "#1d4ed8"},
+    Developing: {fill: "#f5f3ff", stroke: "#7c3aed", title: "#4c1d95", sub: "#6d28d9"},
     Missing: {fill: "#ffffff", stroke: "#cbd5e1", title: "#0f172a", sub: "#64748b"}
   };
 

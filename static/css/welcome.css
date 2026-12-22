@@ -99,6 +99,63 @@ html, body {
   gap: 10px;
 }
 
+.welcome-theme-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  cursor: pointer;
+  color: var(--wp-navy);
+  border: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.72);
+  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.welcome-theme-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(124, 58, 237, 0.36);
+  background: #ffffff;
+}
+
+:root[data-theme="dark"],
+:root[data-theme="dark"] body {
+  --wp-navy: #f1f5f9;
+  --wp-slate: #cbd5e1;
+  --wp-muted: #9aa5c0;
+  --wp-purple-dark: #c4b5fd;
+  --wp-lavender-deep: #251b45;
+  --wp-border: rgba(167, 139, 250, 0.22);
+  background:
+    radial-gradient(900px 540px at 88% 12%, rgba(124, 58, 237, 0.22), transparent 62%),
+    radial-gradient(720px 460px at 10% 88%, rgba(79, 70, 229, 0.18), transparent 60%),
+    linear-gradient(135deg, #090d1a 0%, #0f1429 52%, #151835 100%);
+}
+
+:root[data-theme="dark"] .welcome-nav-ghost,
+:root[data-theme="dark"] .welcome-theme-btn,
+:root[data-theme="dark"] .welcome-eyebrow,
+:root[data-theme="dark"] .welcome-secondary {
+  background: rgba(23, 30, 54, 0.78);
+  border-color: rgba(167, 139, 250, 0.24);
+  color: #f1f5f9;
+}
+
+:root[data-theme="dark"] .welcome-nav-ghost:hover,
+:root[data-theme="dark"] .welcome-theme-btn:hover,
+:root[data-theme="dark"] .welcome-secondary:hover {
+  background: rgba(33, 42, 74, 0.95);
+  border-color: rgba(167, 139, 250, 0.45);
+}
+
+:root[data-theme="dark"] .welcome-title-accent {
+  background: linear-gradient(120deg, #a78bfa 0%, #818cf8 55%, #c084fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .welcome-nav-ghost {
   display: inline-flex;
   align-items: center;
@@ -352,17 +409,35 @@ html, body {
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 600px) {
+  html, body {
+    overflow-x: hidden;
+  }
+
   .welcome-shell {
     padding: 16px 18px 28px;
+    overflow-x: hidden;
+  }
+
+  .welcome-nav {
+    gap: 8px;
+  }
+
+  .welcome-brand-sub {
+    display: none;
   }
 
   .welcome-nav-links {
-    gap: 6px;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .welcome-nav-links a[href*="faculty"] {
+    display: none;
   }
 
   .welcome-nav-ghost {
-    padding: 8px 12px;
+    padding: 8px 14px;
     font-size: 13px;
   }
 
@@ -375,6 +450,10 @@ html, body {
   .welcome-secondary {
     width: 100%;
     justify-content: center;
+  }
+
+  .welcome-art {
+    max-width: 100%;
   }
 
   .welcome-footer {

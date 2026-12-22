@@ -266,14 +266,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 10px 13px;
   margin-top: 12px;
   background: var(--rose-soft);
-  border: 1px solid #fecaca;
+  border: 1px solid rgba(239, 68, 68, 0.32);
   border-radius: var(--radius-sm);
   color: #991b1b;
   font-size: 13px;
   font-weight: 500;
+}
+
+:root[data-theme="dark"] .overdue-alert {
+  color: #fecaca;
+  border-color: rgba(244, 63, 94, 0.42);
 }
 
 /* KPI Strip (Clean light strip with subtle dividers) */
@@ -1801,7 +1806,7 @@
   place-items: center;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: conic-gradient(var(--accent) var(--progress, 0%), #e2e8f0 0);
+  background: conic-gradient(var(--violet) var(--progress, 0%), var(--border-strong) 0);
 }
 
 .gauge-ring::before {
@@ -1897,7 +1902,8 @@
 
 .analytics-tab.is-active {
   color: #ffffff;
-  background: var(--accent);
+  background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
+  box-shadow: 0 6px 16px -6px rgba(109, 40, 217, 0.55);
 }
 
 .analytics-panel {
@@ -2465,11 +2471,11 @@
 }
 
 .button-primary {
-  box-shadow: 0 8px 18px -10px rgba(37, 99, 235, 0.75);
+  box-shadow: 0 8px 18px -10px rgba(109, 40, 217, 0.72);
 }
 
 .button-primary:not(:disabled):hover {
-  box-shadow: 0 10px 22px -9px rgba(37, 99, 235, 0.75);
+  box-shadow: 0 12px 24px -8px rgba(109, 40, 217, 0.78);
 }
 
 .card,
@@ -2480,7 +2486,7 @@
 .overview-next-action,
 .landing-product-card,
 .feature-strip {
-  border-color: rgba(203, 213, 225, 0.82);
+  border-color: var(--border);
 }
 
 .card,
@@ -2728,18 +2734,61 @@
     pointer-events: auto;
   }
   .topbar {
-    padding: 0 16px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .topbar-left {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .breadcrumb {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .search-trigger,
+  .topbar-quick-cta {
+    display: none;
+  }
+  .main-area,
+  .page-content,
+  .overview-hero,
+  .overview-readiness,
+  .overview-tasks {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
   }
   .page-content {
-    padding: 20px 16px 48px;
+    padding: 18px 14px 48px;
   }
   .page-heading {
     flex-direction: column;
     align-items: flex-start;
+    gap: 14px;
+  }
+  .heading-actions {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 8px;
+  }
+  .heading-actions .button {
+    flex: 1 1 auto;
+    justify-content: center;
   }
   .overview-readiness {
     grid-template-columns: 1fr;
     justify-items: start;
+    padding: 20px 18px;
+  }
+  .overview-tasks {
+    padding: 20px 18px;
   }
   .overview-ai-head,
   .overview-next-action,

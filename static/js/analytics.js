@@ -47,18 +47,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Charts (Light Workspace Palette)
+  // Charts (Unified Deep Navy, Electric Purple & Lavender Palette)
   if (window.Chart) {
+    const css = getComputedStyle(document.documentElement);
+    const isDark = document.documentElement.dataset.theme === "dark";
     const colors = {
-      cyan: "#0891b2",
-      blue: "#2563eb",
-      violet: "#7c3aed",
+      cyan: "#a78bfa",
+      blue: "#7c3aed",
+      violet: "#4f46e5",
       emerald: "#10b981",
       amber: "#f59e0b",
       rose: "#ef4444",
-      muted: "#64748b",
-      grid: "#e2e8f0",
-      labelDark: "#1e293b",
+      muted: css.getPropertyValue("--text-muted").trim() || "#64748b",
+      grid: css.getPropertyValue("--border").trim() || "#e6e2f2",
+      labelDark: css.getPropertyValue("--text-secondary").trim() || "#1e293b",
+      surface: css.getPropertyValue("--bg-surface").trim() || (isDark ? "#11162a" : "#ffffff"),
     };
 
     Chart.defaults.color = colors.muted;
@@ -94,9 +97,9 @@ document.addEventListener("DOMContentLoaded", () => {
             label: "Role alignment",
             data: data.skillScores,
             borderColor: colors.blue,
-            backgroundColor: "rgba(37, 99, 235, 0.14)",
+            backgroundColor: "rgba(124, 58, 237, 0.16)",
             pointBackgroundColor: colors.cyan,
-            pointBorderColor: "#ffffff",
+            pointBorderColor: colors.surface,
             pointRadius: 3.5,
             borderWidth: 2,
           }],
@@ -125,9 +128,9 @@ document.addEventListener("DOMContentLoaded", () => {
           labels: ["Strong", "Developing", "Missing"],
           datasets: [{
             data: data.skillDistribution,
-            backgroundColor: [colors.emerald, colors.blue, "#cbd5e1"],
+            backgroundColor: [colors.emerald, colors.blue, isDark ? "#334155" : "#d4cde8"],
             borderWidth: 2,
-            borderColor: "#ffffff",
+            borderColor: colors.surface,
           }],
         },
         options: {
@@ -142,8 +145,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (weekly) {
       const ctx = weekly.getContext("2d");
       const fill = ctx.createLinearGradient(0, 0, 0, weekly.clientHeight || 250);
-      fill.addColorStop(0, "rgba(37, 99, 235, 0.22)");
-      fill.addColorStop(1, "rgba(37, 99, 235, 0)");
+      fill.addColorStop(0, "rgba(124, 58, 237, 0.24)");
+      fill.addColorStop(1, "rgba(124, 58, 237, 0)");
       new Chart(weekly, {
         type: "line",
         data: {
@@ -268,8 +271,8 @@ document.addEventListener("DOMContentLoaded", () => {
             label: "Readiness signals",
             data: data.breakdownScores,
             borderColor: colors.blue,
-            backgroundColor: "rgba(56, 189, 248, 0.14)",
-            pointBackgroundColor: colors.blue,
+            backgroundColor: "rgba(124, 58, 237, 0.16)",
+            pointBackgroundColor: colors.cyan,
             pointRadius: 3,
             borderWidth: 2,
           }],
@@ -296,7 +299,7 @@ document.addEventListener("DOMContentLoaded", () => {
         type: "doughnut",
         data: {
           labels: ["Completed", "Open"],
-          datasets: [{ data: [data.completedTasks, data.openTasks], backgroundColor: [colors.emerald, "#cbd5e1"], borderWidth: 2, borderColor: "#ffffff" }],
+          datasets: [{ data: [data.completedTasks, data.openTasks], backgroundColor: [colors.emerald, isDark ? "#334155" : "#d4cde8"], borderWidth: 2, borderColor: colors.surface }],
         },
         options: { ...baseOptions, cutout: "74%", plugins: { legend: { display: true, position: "bottom" } } },
       });

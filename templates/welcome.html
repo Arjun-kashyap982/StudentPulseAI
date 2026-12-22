@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#7c3aed">
   <title>StudentPulse AI — Your Journey. Your Skills. Your Future.</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("studentpulse-theme");
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.dataset.theme = saved;
+        }
+      } catch (_) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -21,6 +31,7 @@
         </span>
       </a>
       <nav class="welcome-nav-links" aria-label="Entry navigation">
+        <button class="welcome-theme-btn" id="welcomeThemeToggle" type="button" aria-label="Switch theme" title="Switch theme">☾</button>
         <a class="welcome-nav-ghost" href="{{ url_for('guest.demo_faculty') }}">Faculty Showcase</a>
         <a class="welcome-nav-ghost" href="{{ url_for('main.login') }}">Log in</a>
       </nav>
@@ -70,5 +81,23 @@
       <span>Exploring sample data? No sign-up required · <a href="{{ url_for('main.login') }}">Sign in to your account</a></span>
     </footer>
   </div>
+  <script>
+    (() => {
+      const btn = document.getElementById("welcomeThemeToggle");
+      if (!btn) return;
+      const sync = () => {
+        const dark = document.documentElement.dataset.theme === "dark";
+        btn.textContent = dark ? "☀" : "☾";
+        btn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+      };
+      sync();
+      btn.addEventListener("click", () => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem("studentpulse-theme", next); } catch (_) {}
+        sync();
+      });
+    })();
+  </script>
 </body>
 </html>
