@@ -34,7 +34,7 @@
           <span class="brand-mark" aria-hidden="true">S</span>
           <span class="brand-copy">
             <span>student<span class="brand-accent">pulse</span></span>
-            <small>{% if shell_user.role == 'faculty' %}FACULTY COMMAND{% elif guest_mode %}GUEST DEMO MODE{% else %}CAREER INTELLIGENCE{% endif %}</small>
+            <small>{% if shell_user.role == 'faculty' %}{% if guest_mode %}READ-ONLY SHOWCASE{% else %}FACULTY COMMAND{% endif %}{% elif guest_mode %}READ-ONLY SAMPLE DATA{% else %}CAREER INTELLIGENCE{% endif %}</small>
           </span>
         </a>
         <button class="sidebar-collapse" id="sidebarCollapse" type="button" aria-label="Collapse sidebar" aria-pressed="false" title="Collapse sidebar">
@@ -60,14 +60,8 @@
             {% endif %}
           </div>
           {% if not guest_mode %}
-          <div class="nav-group">
-            <div class="nav-label">DEVELOPER TOOLS</div>
-            <a class="nav-link {% if request.endpoint == 'main.api_docs' %}active{% endif %}" href="{{ url_for('main.api_docs') }}" title="API Explorer">
-              <span class="nav-icon">{{ icon('api', 17) }}</span><span class="nav-text">API Explorer</span>
-            </a>
-            <a class="nav-link {% if request.endpoint == 'main.architecture' %}active{% endif %}" href="{{ url_for('main.architecture') }}" title="System Architecture">
-              <span class="nav-icon">{{ icon('architecture', 17) }}</span><span class="nav-text">System Architecture</span>
-            </a>
+          <div class="nav-group nav-group-secondary">
+            <div class="nav-label">ACCOUNT</div>
             <a class="nav-link {% if request.endpoint == 'main.settings' %}active{% endif %}" href="{{ url_for('main.settings') }}" title="Settings">
               <span class="nav-icon">{{ icon('settings', 17) }}</span><span class="nav-text">Settings</span>
             </a>
@@ -142,13 +136,7 @@
 
           {% if not guest_mode %}
           <div class="nav-group nav-group-secondary">
-            <div class="nav-label">DEVELOPER TOOLS</div>
-            <a class="nav-link {% if request.endpoint == 'main.api_docs' %}active{% endif %}" href="{{ url_for('main.api_docs') }}" title="API Explorer">
-              <span class="nav-icon">{{ icon('api', 17) }}</span><span class="nav-text">API Explorer</span>
-            </a>
-            <a class="nav-link {% if request.endpoint == 'main.architecture' %}active{% endif %}" href="{{ url_for('main.architecture') }}" title="System Architecture">
-              <span class="nav-icon">{{ icon('architecture', 17) }}</span><span class="nav-text">Architecture</span>
-            </a>
+            <div class="nav-label">ACCOUNT</div>
             <a class="nav-link {% if request.endpoint == 'main.settings' %}active{% endif %}" href="{{ url_for('main.settings') }}" title="Settings">
               <span class="nav-icon">{{ icon('settings', 17) }}</span><span class="nav-text">Settings</span>
             </a>
@@ -239,6 +227,7 @@
           {% endif %}
 
           {% if guest_mode %}
+            <a class="button button-small button-secondary topbar-exit-demo" href="{{ url_for('main.landing') }}">Exit demo</a>
             <a class="button button-small button-primary" href="{{ url_for('main.login') }}">Log in</a>
           {% else %}
           <details class="topbar-popover account-popover">
@@ -330,8 +319,7 @@
           {% set search_links = [
             ('main.faculty_dashboard', 'Faculty Command Center'),
             ('main.faculty_export_cohort', 'Export Cohort CSV'),
-            ('main.architecture', 'System Architecture'),
-            ('main.api_docs', 'API Explorer')
+            ('main.settings', 'Settings')
           ] %}
         {% endif %}
       {% elif guest_mode %}
@@ -362,8 +350,8 @@
           ('main.projects', 'Projects Portfolio'),
           ('main.certifications', 'Certifications Gallery'),
           ('main.assessments', 'Assessments Log'),
-          ('main.api_docs', 'API Explorer'),
-          ('main.architecture', 'System Architecture')
+          ('main.mock_interview', 'Mock Interview Studio'),
+          ('main.settings', 'Settings')
         ] %}
       {% endif %}
       {% for endpoint, label in search_links %}

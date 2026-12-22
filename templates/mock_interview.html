@@ -24,9 +24,9 @@
 {% if not ai_configured %}
 <div class="ai-notice" role="status">
   {% if guest_mode %}
-    Currently unavailable in Guest Demo Mode — AI question generation and evaluation require a server-side <code>AI_API_KEY</code>.
+    Currently unavailable in Guest Demo Mode — live AI question generation and evaluation are disabled in read-only demo sessions.
   {% else %}
-    <strong>AI provider not configured.</strong> Add <code>AI_API_KEY</code>, <code>AI_BASE_URL</code>, and <code>AI_MODEL</code> in your server environment (local <code>.env</code> or Vercel Environment Variables) to enable live AI question generation and answer evaluation. Supports OpenAI and Google Gemini (OpenAI-compatible endpoint). You can still practice below with the clearly labelled <strong>Rules-Based Practice Mode</strong> (not AI-generated).
+    <strong>Live AI interviewer is currently unavailable.</strong> An administrator can enable it from <a href="{{ url_for('main.settings') }}">Settings &rarr; AI Configuration</a>. You can practice right now using the clearly labelled <strong>Rules-Based Practice Mode</strong> (static prompts, not AI-generated).
   {% endif %}
 </div>
 {% endif %}

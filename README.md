@@ -24,12 +24,12 @@ A Flask career-readiness platform that uses SQLite for local development and sup
 
 **Main outputs:**
 
-- Role readiness and skill-gap reports
-- Data-backed dashboard and analytics
-- Personalized growth plans and project/certification evidence
-- Assessment history and readiness trend charts
-- REST API documentation and interactive API Explorer
-- Editable context and architecture diagrams
+- Role readiness and skill-gap reports with interactive SVG dependency graph
+- Data-backed dashboard, 3-step student onboarding, and actionable milestones
+- Personalized growth plans, learning calendar, and project/certification evidence
+- Assessment history, confidence calibration, and readiness trend charts
+- Rules-based Career Advisor and faculty cohort mentoring showcase
+- Optional AI-powered Mock Interview Studio (6 categories + rules-based practice fallback)
 
 **Repository contents:** complete source code, database initialization and migration logic, HTML/CSS/JavaScript assets, Mermaid and SVG architecture diagrams, documentation, and integration tests. Project report material is available in [docs/architecture.md](docs/architecture.md); ESE objective, evaluation, and integration evidence is in [docs/ese-evidence-and-evaluation.md](docs/ese-evidence-and-evaluation.md), with editable architecture sources in [docs/diagrams/](docs/diagrams/).
 
@@ -79,7 +79,7 @@ $env:AI_MODEL = "gpt-4o-mini"
 
 For Vercel deployments, add `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL` under **Project Settings → Environment Variables** and redeploy. `AI_TIMEOUT_SECONDS` defaults to `30` (range `1`–`120`). Never put a real key in `.env.example`, source control, logs, or browser code.
 
-When `AI_API_KEY` is not configured, Mock Interview Studio stays accessible and explicitly shows the unconfigured provider warning alongside a clearly labelled **Rules-Based Practice Mode (Not AI-Generated)** with static prompts and a manual self-review checklist—it never fabricates AI scores or responses.
+When `AI_API_KEY` is not configured, student-facing pages omit raw environment-variable instructions (technical configuration status lives under **Settings → Optional AI provider status** and in `.env.example`). Mock Interview Studio stays accessible and shows a clearly labelled **Rules-Based Practice Mode (Not AI-Generated)** with static prompts across all 6 categories (`Technical`, `HR`, `Project-based`, `DSA/Coding`, `Resume-based`, `Situational`) and a manual self-review checklist—it never fabricates AI scores or responses.
 
 Provider prompts treat user-supplied content as untrusted data and request constrained text or JSON; response envelopes and feature-specific outputs are validated before display or persistence. Growth-plan prompts include the selected career goal, readiness, role-skill gaps, assessment/calibration aggregates, and review-due skill names. Analytics explanations send selected-role skill alignment and assessment/task aggregates. Mock-interview prompts send the category, role, selected skill and difficulty, plus the question and answer when evaluating. These provider features exclude account identity, college, profile notes, project descriptions, and skill evidence; an interview answer is sent because it is required for evaluation. Provider timeouts, invalid keys, throttling, outages, and invalid responses produce explicit HTTP errors instead of fabricated output. Readiness scoring, dashboard recommendations, Career Advisor guidance, analytics calculations, interventions, and adaptive tasks are deterministic rules-based features, not LLM output. Chat retention is account-scoped and opt-in cleanup is described below.
 
@@ -103,9 +103,14 @@ Opening `/` without logging in opens the **Welcome Entry Page** (`"Your Journey.
 | `/demo/career-advisor` | Public (stateless) | Rules-based Career Advisor (`POST /demo/api/chat`, zero DB writes) |
 | `/demo/faculty`, `/demo/faculty/students/<id>` | Public (read-only) | Sample faculty cohort dashboard & student reports |
 | `/login`, `/register`, `/forgot-password` | Public | Private account authentication & optional password recovery |
+| `/onboarding` | Authenticated (Student) | 3-step setup wizard (role, skills, weekly goal) with skip/resume & idempotent upsert |
 | `/dashboard`, `/skills`, `/faculty`, `/api/v1/*` | Authenticated | Full read/write account-scoped student & faculty workspace |
 
-No login, registration, or `SEED_DEMO_DATA=1` is required for public exploration. All guest page routes are `GET`-only (`POST`/`PUT`/`PATCH`/`DELETE` return `405`), mutation controls are hidden in Guest Demo Mode, and private student/faculty accounts and routes remain fully protected. `API Explorer` and `System Architecture` are hidden from public Guest Demo navigation. The original marketing landing page remains at `/landing`.
+No login, registration, or `SEED_DEMO_DATA=1` is required for public exploration. Login and Register pages include an **`Explore Demo (read-only)`** link, and Guest Demo Mode provides an **`Exit demo`** link returning to `/`. All guest page routes are `GET`-only (`POST`/`PUT`/`PATCH`/`DELETE` return `405`), write controls are omitted in HTML and replaced with sign-in prompts, and private student/faculty accounts and routes remain fully protected. `API Explorer` and `System Architecture` are intentionally excluded from student, faculty, guest, Settings, and command-palette navigation (their source files and routes remain preserved in the repository for future developer/portfolio demonstrations). The original marketing landing page remains at `/landing`.
+
+### Visual identity & responsive design
+
+Internal workspace pages follow the approved purple/lavender brand system aligned with the landing page: deep navy sidebar (`#17152D`), soft lavender canvas (`#F2EEFF`), white cards (`#FFFFFF`), crisp lavender borders (`#E7DFFF`), primary purple (`#7656E8`, hover `#6242D5`), dark plum headings (`#292044`), and muted secondary text (`#77718A`), with full dark-mode support and responsive breakpoints across desktop, laptop, tablet, and mobile.
 
 ### Rules-Based Features vs. Optional AI-Provider Features
 
@@ -210,7 +215,7 @@ The dashboard and gap-analysis recommendations, readiness scores, Career Advisor
 
 ## Pages
 
-Landing, registration, login, dashboard, profile, career goals, skills, skill gap analysis, Career Advisor, growth plan, projects, certifications, assessment log, progress intelligence, mock interviews, faculty dashboard and assigned-student reports, API Explorer, settings, and system architecture. Protected pages require login.
+Landing, welcome entry, registration, login, 3-step onboarding, dashboard, profile, career goals, skills, skill gap analysis, Career Advisor, growth plan, projects, certifications, assessment log, progress intelligence, mock interview studio, faculty dashboard and assigned-student reports, and settings. Protected pages require login. *(Note: `API Explorer` and `System Architecture` are intentionally omitted from normal student, faculty, and guest navigation; their source files remain preserved in the repo for future developer use.)*
 
 ## REST API
 

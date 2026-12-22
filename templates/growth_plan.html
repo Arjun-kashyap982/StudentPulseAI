@@ -54,7 +54,7 @@
     <p class="muted" id="aiPlanStatus" role="status" style="margin-top:10px;font-size:12.5px;"></p>
     <div id="aiPlanResult" class="ai-plan-result" hidden style="margin-top:12px;"></div>
   {% else %}
-    <p class="muted" style="font-size:12.5px;">Configure the server-side <code>AI_API_KEY</code> to use provider-generated roadmaps. Your existing tasks and rule-based plan adaptation remain available without it.</p>
+    <p class="muted" style="font-size:12.5px;">Live AI roadmap generation is currently unavailable. Your existing tasks and clearly labelled rules-based plan adaptation remain available without it.</p>
   {% endif %}
 </section>
 
@@ -75,7 +75,7 @@
   <div class="momentum-stat">
     <span class="eyebrow">STUDY STREAK</span>
     <strong>{{ streak.current }} day{% if streak.current != 1 %}s{% endif %}</strong>
-    <small>Longest: {{ streak.longest }} days · {{ streak.active_days_30 }}d active (30d)</small>
+    <small>Longest: {{ streak.longest }} day{% if streak.longest != 1 %}s{% endif %} · {{ streak.active_days_30 }}d active (30d)</small>
   </div>
   <div class="momentum-stat">
     <span class="eyebrow">RETENTION ALERTS</span>

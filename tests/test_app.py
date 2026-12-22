@@ -2313,7 +2313,8 @@ class StudentPulseTestCase(unittest.TestCase):
         # Unconfigured mode keeps warning visible and offers clearly labelled rules-based practice mode
         page = self.client.get("/mock-interview")
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b"AI provider not configured", page.data)
+        self.assertIn(b"Live AI interviewer is currently unavailable", page.data)
+        self.assertNotIn(b"AI_API_KEY", page.data)
         self.assertIn(b"RULES-BASED PRACTICE MODE", page.data)
         self.assertIn(b"NOT AI-GENERATED", page.data)
         for cat in (b"Technical", b"HR", b"Project-based", b"DSA/Coding", b"Resume-based", b"Situational"):
@@ -2403,6 +2404,90 @@ class StudentPulseTestCase(unittest.TestCase):
         self.assertEqual(err_res.status_code, 503)
         self.assertNotIn("super-secret-value-never-leak", err_res.get_data(as_text=True))
         self.assertIn("authentication failed", err_res.json["error"].lower())
+
+    def test_onboarding_skip_resume_idempotency_and_student_nav_cleanup(self):
+        client = self.app.test_client()
+        register_and_login(
+            client,
+            self.app,
+            {"name": "New Student", "email": "onboard@example.test", "password": "strong-pass-1"},
+        )
+
+        # Student dashboard offers 3-step setup & hides raw AI_API_KEY + API Explorer from main nav
+        dash = client.get("/dashboard")
+        self.assertEqual(dash.status_code, 200)
+        self.assertIn(b"Start 3-step setup", dash.data)
+        self.assertNotIn(b"AI_API_KEY", dash.data)
+        # API Explorer and Architecture must NOT appear anywhere in student nav, palette, or Settings
+        self.assertNotIn(b"API Explorer", dash.data)
+        self.assertNotIn(b"System Architecture", dash.data)
+        self.assertNotIn(b'href="/api-docs"', dash.data)
+        self.assertNotIn(b'href="/architecture"', dash.data)
+        settings = client.get("/settings")
+        self.assertNotIn(b"API Explorer", settings.data)
+        self.assertNotIn(b"System Architecture", settings.data)
+        self.assertNotIn(b'href="/api-docs"', settings.data)
+        self.assertNotIn(b'href="/architecture"', settings.data)
+        self.assertIn(b"AI_API_KEY", settings.data)
+
+        # Actionable achievements link to the right modules with unlock hints
+        self.assertIn(b'href="/skills"', dash.data)
+        self.assertIn(b"Add a skill to unlock", dash.data)
+        self.assertIn(b"Add a project to unlock", dash.data)
+
+        # Skip and resume onboarding
+        skip_res = client.post("/onboarding", data={"action": "skip"}, follow_redirects=True)
+        self.assertEqual(skip_res.status_code, 200)
+        self.assertIn(b"Resume setup", skip_res.data)
+
+        ob_get = client.get("/onboarding")
+        self.assertEqual(ob_get.status_code, 200)
+        self.assertIn(b"Set up your career workspace", ob_get.data)
+
+        # Complete onboarding twice with overlapping skills — zero duplicate skill rows
+        payload = {
+            "action": "complete",
+            "career_goal": "Software Developer",
+            "weekly_task_goal": "4",
+            "skill_names": ["Python", "SQL"],
+            "skill_level_Python": "2",
+            "skill_level_SQL": "1",
+            "custom_skill": "Git",
+            "custom_skill_level": "2",
+        }
+        res1 = client.post("/onboarding", data=payload, follow_redirects=True)
+        self.assertEqual(res1.status_code, 200)
+        self.assertIn(b"Software Developer", res1.data)
+
+        res2 = client.post("/onboarding", data=payload, follow_redirects=True)
+        self.assertEqual(res2.status_code, 200)
+        with self.app.app_context():
+            from studentpulse.db import get_db
+            db = get_db()
+            uid = db.execute("SELECT id FROM users WHERE email='onboard@example.test'").fetchone()["id"]
+            count = db.execute("SELECT COUNT(*) AS c FROM skills WHERE user_id=?", (uid,)).fetchone()["c"]
+            prof = db.execute("SELECT career_goal, weekly_task_goal FROM profiles WHERE user_id=?", (uid,)).fetchone()
+        self.assertEqual(count, 3)
+        self.assertEqual(prof["career_goal"], "Software Developer")
+        self.assertEqual(prof["weekly_task_goal"], 4)
+
+        # Login & register show Explore Demo link; Guest Demo shows Exit demo
+        anon = self.app.test_client()
+        self.assertIn(b"Explore Demo", anon.get("/login").data)
+        self.assertIn(b"Explore Demo", anon.get("/register").data)
+        self.assertIn(b"Exit demo", anon.get("/demo/dashboard").data)
+
+        # Authenticated faculty nav & command palette also exclude API Explorer and Architecture
+        fac = self.app.test_client()
+        fac.post("/login", data={"email": "faculty@studentpulse.ai", "password": "Faculty1234!"})
+        fac_dash = fac.get("/faculty")
+        self.assertEqual(fac_dash.status_code, 200)
+        for forbidden in (b"API Explorer", b"System Architecture", b'href="/api-docs"', b'href="/architecture"'):
+            self.assertNotIn(forbidden, fac_dash.data)
+
+        # Underlying routes remain preserved (not deleted) for future portfolio/dev use
+        self.assertEqual(client.get("/api-docs").status_code, 200)
+        self.assertEqual(client.get("/architecture").status_code, 200)
 
 
 if __name__ == "__main__":

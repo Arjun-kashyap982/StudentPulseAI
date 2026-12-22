@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Quick Setup — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Setup{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">3-STEP ONBOARDING</span>
+    <h1>Set up your career workspace</h1>
+    <p>Choose a target pathway, record your current skills, and set a realistic weekly pace. You can skip and resume anytime.</p>
+  </div>
+  <div class="heading-actions">
+    <form method="post" action="{{ url_for('main.onboarding') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="skip">
+      <button class="button button-secondary" type="submit">Skip for now</button>
+    </form>
+  </div>
+</section>
+
+<div class="onboarding-stepper" role="list" aria-label="Onboarding steps">
+  <button type="button" class="onboarding-step is-active" data-step-indicator="1" role="listitem">
+    <span>1</span>
+    <strong>Target role</strong>
+  </button>
+  <button type="button" class="onboarding-step" data-step-indicator="2" role="listitem">
+    <span>2</span>
+    <strong>Current skills</strong>
+  </button>
+  <button type="button" class="onboarding-step" data-step-indicator="3" role="listitem">
+    <span>3</span>
+    <strong>Weekly goal</strong>
+  </button>
+</div>
+
+<form method="post" action="{{ url_for('main.onboarding') }}" id="onboardingForm" class="card" style="padding:28px;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="complete">
+  <input type="hidden" name="career_goal" id="obCareerGoal" value="{{ profile['career_goal'] or '' }}">
+
+  <!-- Step 1: Target Career Role -->
+  <div class="onboarding-pane" data-step-pane="1">
+    <span class="eyebrow">STEP 1 OF 3</span>
+    <h2 style="margin:4px 0 6px;">Select your target career role</h2>
+    <p class="muted" style="font-size:13.5px;margin-bottom:18px;">Your readiness score, skill gap map, and starter growth plan are calculated around this role.</p>
+
+    <div class="career-role-grid" id="obRoleGrid">
+      {% for role_name, role_req in role_skills_map.items() %}
+      <button type="button" class="role-card career-path-card {% if profile['career_goal'] == role_name %}selected{% endif %}" data-ob-role="{{ role_name }}" aria-pressed="{{ 'true' if profile['career_goal'] == role_name else 'false' }}">
+        <div class="career-path-top">
+          <span class="role-symbol">{{ ['SD','DA','PY','WD','ML'][loop.index0 % 5] }}</span>
+          <span class="role-check" aria-hidden="true">✓</span>
+        </div>
+        <span class="role-title">{{ role_name }}</span>
+        <span class="role-description">{{ role_descriptions.get(role_name, 'Role-aligned competencies and milestones.') }}</span>
+        <span class="muted" style="font-size:12px;">Key skills: {{ role_req[:3]|join(', ') }}</span>
+      </button>
+      {% endfor %}
+    </div>
+    <p class="muted" id="obRoleError" style="color:var(--rose);font-size:13px;margin-top:10px;" hidden>Please select a target career role to continue.</p>
+
+    <div class="onboarding-actions">
+      <span class="muted" style="font-size:13px;">Selected: <strong id="obRoleLabel">{{ profile['career_goal'] or 'None yet' }}</strong></span>
+      <button type="button" class="button button-primary" data-step-next="2">Next: Current skills &rarr;</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Add or Select Skills -->
+  <div class="onboarding-pane" data-step-pane="2" hidden>
+    <span class="eyebrow">STEP 2 OF 3</span>
+    <h2 style="margin:4px 0 6px;">Select skills you already have</h2>
+    <p class="muted" style="font-size:13.5px;margin-bottom:18px;">Existing skills will not be duplicated. Pick your current level for any skill you check.</p>
+
+    <div class="onboarding-skills-grid" id="obSkillsGrid">
+      {% for sk in common_skills %}
+      {% set existing_lvl = existing_map.get(sk|lower, 0) %}
+      <label class="onboarding-skill-tile" data-skill-name="{{ sk }}">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <input type="checkbox" name="skill_names" value="{{ sk }}" {% if existing_lvl %}checked{% endif %}>
+          <strong>{{ sk }}</strong>
+        </div>
+        <select name="skill_level_{{ sk }}" aria-label="Proficiency for {{ sk }}">
+          <option value="1" {% if existing_lvl == 1 or existing_lvl == 0 %}selected{% endif %}>Beginner</option>
+          <option value="2" {% if existing_lvl == 2 %}selected{% endif %}>Intermediate</option>
+          <option value="3" {% if existing_lvl == 3 %}selected{% endif %}>Advanced</option>
+        </select>
+      </label>
+      {% endfor %}
+    </div>
+
+    <div class="form-row" style="margin-top:18px;max-width:520px;">
+      <label>Add another skill <small>(optional)</small>
+        <input type="text" name="custom_skill" maxlength="80" placeholder="e.g. Docker, TypeScript">
+      </label>
+      <label>Level
+        <select name="custom_skill_level">
+          <option value="1">Beginner</option>
+          <option value="2">Intermediate</option>
+          <option value="3">Advanced</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="onboarding-actions">
+      <button type="button" class="button button-secondary" data-step-prev="1">&larr; Back</button>
+      <button type="button" class="button button-primary" data-step-next="3">Next: Weekly goal &rarr;</button>
+    </div>
+  </div>
+
+  <!-- Step 3: Set Weekly Learning Goal -->
+  <div class="onboarding-pane" data-step-pane="3" hidden>
+    <span class="eyebrow">STEP 3 OF 3</span>
+    <h2 style="margin:4px 0 6px;">Set your weekly learning goal</h2>
+    <p class="muted" style="font-size:13.5px;margin-bottom:18px;">Choose how many growth tasks you want to complete every 7 days. You can adjust this later in Profile.</p>
+
+    <div class="career-requirement" style="max-width:460px;padding:20px;">
+      <label class="form-stack">
+        <span style="font-weight:700;">Tasks per week</span>
+        <div style="display:flex;align-items:center;gap:14px;">
+          <input type="range" id="obGoalRange" min="1" max="14" value="{{ profile['weekly_task_goal'] or 3 }}" style="flex:1;">
+          <input type="number" name="weekly_task_goal" id="obGoalInput" min="1" max="20" value="{{ profile['weekly_task_goal'] or 3 }}" required style="width:76px;text-align:center;">
+        </div>
+        <small class="muted">Recommended starter pace: 3 to 5 focused tasks per week.</small>
+      </label>
+    </div>
+
+    <div class="career-requirement" style="margin-top:18px;max-width:540px;">
+      <span class="eyebrow">READY TO LAUNCH</span>
+      <p id="obSummaryText" style="margin-top:6px;font-size:14px;"></p>
+    </div>
+
+    <div class="onboarding-actions">
+      <button type="button" class="button button-secondary" data-step-prev="2">&larr; Back</button>
+      <button type="submit" class="button button-primary">Finish &amp; open dashboard &rarr;</button>
+    </div>
+  </div>
+</form>
+
+<script id="obRoleSkillsData" type="application/json">{{ role_skills_map|tojson }}</script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const goalInput = document.getElementById("obCareerGoal");
+  const roleLabel = document.getElementById("obRoleLabel");
+  const roleError = document.getElementById("obRoleError");
+  const roleButtons = Array.from(document.querySelectorAll("[data-ob-role]"));
+  const panes = Array.from(document.querySelectorAll("[data-step-pane]"));
+  const indicators = Array.from(document.querySelectorAll("[data-step-indicator]"));
+  const roleSkillsMap = JSON.parse(document.getElementById("obRoleSkillsData")?.textContent || "{}");
+  const rangeEl = document.getElementById("obGoalRange");
+  const numEl = document.getElementById("obGoalInput");
+  const summaryEl = document.getElementById("obSummaryText");
+
+  const highlightRoleSkills = (role) => {
+    const req = new Set((roleSkillsMap[role] || []).map((s) => s.toLowerCase()));
+    document.querySelectorAll(".onboarding-skill-tile").forEach((tile) => {
+      const name = (tile.dataset.skillName || "").toLowerCase();
+      tile.classList.toggle("is-recommended", req.has(name));
+    });
+  };
+
+  const updateSummary = () => {
+    if (!summaryEl) return;
+    const role = goalInput?.value || "your chosen role";
+    const checked = document.querySelectorAll('#obSkillsGrid input[type="checkbox"]:checked').length;
+    const custom = document.querySelector('input[name="custom_skill"]')?.value.trim() ? 1 : 0;
+    const goal = numEl?.value || 3;
+    summaryEl.textContent = `Target role: ${role} · ${checked + custom} skill(s) selected · Weekly goal: ${goal} task(s)/week.`;
+  };
+
+  const showStep = (step) => {
+    const n = Number(step);
+    if (n > 1 && !goalInput?.value) {
+      if (roleError) roleError.hidden = false;
+      return;
+    }
+    if (roleError) roleError.hidden = true;
+    panes.forEach((p) => { p.hidden = Number(p.dataset.stepPane) !== n; });
+    indicators.forEach((ind) => {
+      const k = Number(ind.dataset.stepIndicator);
+      ind.classList.toggle("is-active", k === n);
+      ind.classList.toggle("is-done", k < n);
+    });
+    if (n === 2) highlightRoleSkills(goalInput.value);
+    if (n === 3) updateSummary();
+  };
+
+  roleButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const role = btn.dataset.obRole;
+      goalInput.value = role;
+      if (roleLabel) roleLabel.textContent = role;
+      if (roleError) roleError.hidden = true;
+      roleButtons.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("selected", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+    });
+  });
+
+  document.querySelectorAll("[data-step-next]").forEach((btn) => {
+    btn.addEventListener("click", () => showStep(btn.dataset.stepNext));
+  });
+  document.querySelectorAll("[data-step-prev]").forEach((btn) => {
+    btn.addEventListener("click", () => showStep(btn.dataset.stepPrev));
+  });
+  indicators.forEach((ind) => {
+    ind.addEventListener("click", () => showStep(ind.dataset.stepIndicator));
+  });
+
+  rangeEl?.addEventListener("input", () => {
+    if (numEl) numEl.value = rangeEl.value;
+    updateSummary();
+  });
+  numEl?.addEventListener("input", () => {
+    if (rangeEl) rangeEl.value = Math.min(14, Math.max(1, Number(numEl.value) || 3));
+    updateSummary();
+  });
+});
+</script>
+{% endblock %}
