@@ -22,22 +22,22 @@
 <section class="kpi-strip" style="margin-top:0;margin-bottom:26px;">
   <div class="kpi-cell">
     <span class="eyebrow">TOTAL STUDENTS</span>
-    <strong class="tabular">{{ cohort.total_students }}</strong>
+    <strong class="tabular" data-counter="{{ cohort.total_students }}" data-counter-suffix="">{{ cohort.total_students }}</strong>
     <small>Assigned student accounts</small>
   </div>
   <div class="kpi-cell">
     <span class="eyebrow">AVG READINESS</span>
-    <strong class="tabular">{{ cohort.avg_readiness }}%</strong>
+    <strong class="tabular" data-counter="{{ cohort.avg_readiness }}">{{ cohort.avg_readiness }}<small>%</small></strong>
     <small>Across declared pathways</small>
   </div>
   <div class="kpi-cell">
     <span class="eyebrow">REQUIRING SUPPORT</span>
-    <strong class="tabular" style="color:{{ 'var(--rose)' if cohort.support_count else 'var(--emerald)' }}">{{ cohort.support_count }}</strong>
+    <strong class="tabular" data-counter="{{ cohort.support_count }}" data-counter-suffix="" style="color:{{ 'var(--rose)' if cohort.support_count else 'var(--emerald)' }}">{{ cohort.support_count }}</strong>
     <small>Overdue tasks, low readiness or stale skills</small>
   </div>
   <div class="kpi-cell">
     <span class="eyebrow">PORTFOLIO PROJECTS</span>
-    <strong class="tabular">{{ cohort.total_projects }}</strong>
+    <strong class="tabular" data-counter="{{ cohort.total_projects }}" data-counter-suffix="">{{ cohort.total_projects }}</strong>
     <small>Total student builds</small>
   </div>
 </section>
@@ -199,7 +199,7 @@ document.addEventListener("DOMContentLoaded", () => {
       type: "doughnut",
       data: {
         labels: d.bucketLabels,
-        datasets: [{ data: d.bucketCounts, backgroundColor: ["#f43f5e", "#f59e0b", "#10b981"], borderWidth: 3, borderColor: surfaceColor, hoverOffset: 6 }],
+        datasets: [{ data: d.bucketCounts, backgroundColor: ["#ef4444", "#f59e0b", "#10b981"], borderWidth: 2, borderColor: surfaceColor, hoverOffset: 6 }],
       },
       options: { responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { legend: { position: "bottom" } } },
     });

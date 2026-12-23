@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Smart Learning Hub — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Smart Learning{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow" style="color:var(--violet);">SMART LEARNING</span>
+    <h1>Recommended Courses &amp; Progress</h1>
+    <p>Official free courses and docs ordered around your {{ analysis.role or 'target role' }} skill gaps. External recommendations are clearly separated from items you mark completed.</p>
+  </div>
+  <div class="heading-actions">
+    <span class="badge badge-emerald">{{ completed_items|length }} completed</span>
+    <span class="badge badge-blue">{{ saved_items|length }} saved / in progress</span>
+  </div>
+</section>
+
+<div class="assessment-layout">
+  <div style="display:grid;gap:18px;">
+    <section class="card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">EXTERNAL RECOMMENDATIONS · NOT YET COMPLETED UNLESS MARKED</span>
+          <h2>Curated free resources</h2>
+        </div>
+      </div>
+      <div style="display:grid;gap:10px;">
+        {% for item in curated %}
+        {% set st = progress_by_key.get(item.key, '') %}
+        <article class="career-requirement" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div style="flex:1;min-width:220px;">
+            <div class="learning-resource-title-row">
+              <a class="text-link" href="{{ item.url }}" target="_blank" rel="noopener noreferrer"><strong>{{ item.title }}</strong></a>
+              {% if item.matches_gap %}<span class="badge badge-amber">{{ item.gap_status }} gap</span>{% endif %}
+              {% if st == 'completed' %}<span class="badge badge-emerald">Completed (self-marked)</span>{% elif st == 'in_progress' %}<span class="badge badge-blue">In progress</span>{% elif st == 'saved' %}<span class="count-badge">Saved</span>{% endif %}
+            </div>
+            <small class="muted">{{ item.provider }} · {{ item.skill }} · {{ item.level }} · {{ item.type }}</small>
+          </div>
+          <form method="post" action="{{ url_for('v2.learning_progress_update') }}" style="display:flex;gap:6px;align-items:center;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="resource_key" value="{{ item.key }}">
+            <input type="hidden" name="title" value="{{ item.title }}">
+            <input type="hidden" name="provider" value="{{ item.provider }}">
+            <input type="hidden" name="url" value="{{ item.url }}">
+            <input type="hidden" name="skill_name" value="{{ item.skill }}">
+            <input type="hidden" name="resource_type" value="{{ item.type }}">
+            <input type="hidden" name="source" value="curated">
+            <select name="status" style="width:auto;font-size:12px;">
+              <option value="saved" {% if st == 'saved' %}selected{% endif %}>Save</option>
+              <option value="in_progress" {% if st == 'in_progress' %}selected{% endif %}>In progress</option>
+              <option value="completed" {% if st == 'completed' %}selected{% endif %}>Completed</option>
+            </select>
+            <button class="button button-small button-secondary" type="submit">Update</button>
+          </form>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">YOUTUBE DISCOVERY (CACHED 24H)</span>
+          <h2>Search video tutorials</h2>
+        </div>
+        <span class="badge {% if youtube_configured %}badge-emerald{% else %}badge-amber{% endif %}">
+          {% if youtube_configured %}YouTube API connected{% else %}API key optional{% endif %}
+        </span>
+      </div>
+      <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <input name="q" value="{{ yt_query }}" maxlength="100" placeholder="Search topic (e.g. Flask REST API, SQL joins)…" style="flex:1;min-width:200px;">
+        <button class="button button-primary button-small" type="submit">Search YouTube</button>
+      </form>
+      {% if yt_result %}
+        {% if yt_result.error %}<p style="color:var(--rose);font-size:13px;">{{ yt_result.error }}</p>{% endif %}
+        {% if yt_result.note %}<p class="muted" style="font-size:12px;margin-bottom:8px;">{{ yt_result.note }}</p>{% endif %}
+        <div style="display:grid;gap:8px;">
+          {% for v in yt_result['items'] %}
+          <article class="career-requirement" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <a class="text-link" href="{{ v.url }}" target="_blank" rel="noopener noreferrer"><strong>{{ v.title }}</strong></a>
+              <small class="muted" style="display:block;">{{ v.provider }} · {{ v.published_at }}</small>
+            </div>
+            <form method="post" action="{{ url_for('v2.learning_progress_update') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="resource_key" value="{{ v.key }}">
+              <input type="hidden" name="title" value="{{ v.title }}">
+              <input type="hidden" name="provider" value="{{ v.provider }}">
+              <input type="hidden" name="url" value="{{ v.url }}">
+              <input type="hidden" name="skill_name" value="{{ v.skill }}">
+              <input type="hidden" name="resource_type" value="video">
+              <input type="hidden" name="source" value="youtube">
+              <input type="hidden" name="status" value="saved">
+              <button class="button button-small button-secondary" type="submit">Save</button>
+            </form>
+          </article>
+          {% endfor %}
+        </div>
+      {% elif not youtube_configured %}
+        <p class="muted" style="font-size:12.5px;">YouTube Data API v3 is optional and not configured on this server. The curated official courses above work without any API key.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="card sticky-panel">
+    <span class="eyebrow">YOUR TRACKED PROGRESS</span>
+    <h2 style="margin:4px 0 12px;">Completed vs. Recommended</h2>
+    <p class="muted" style="font-size:12.5px;margin-bottom:12px;">StudentPulse tracks items you explicitly mark complete — recommendations are never auto-counted as finished courses.</p>
+    <h3 style="font-size:13px;margin-bottom:6px;">Completed ({{ completed_items|length }})</h3>
+    {% if completed_items %}
+      <ul style="margin:0 0 14px;padding-left:18px;font-size:12.5px;">
+        {% for c in completed_items %}
+        <li style="margin-bottom:4px;"><a class="text-link" href="{{ c.url }}" target="_blank" rel="noopener noreferrer">{{ c.title }}</a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted" style="font-size:12.5px;margin-bottom:14px;">None marked completed yet.</p>
+    {% endif %}
+    <h3 style="font-size:13px;margin-bottom:6px;">Saved / In progress ({{ saved_items|length }})</h3>
+    {% if saved_items %}
+      <ul style="margin:0;padding-left:18px;font-size:12.5px;">
+        {% for s in saved_items %}
+        <li style="margin-bottom:4px;">{{ s.title }} <span class="muted">({{ s.status|replace('_', ' ') }})</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted" style="font-size:12.5px;">No saved resources yet.</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

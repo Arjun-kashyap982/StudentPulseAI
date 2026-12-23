@@ -22,6 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
   {% block head %}{% endblock %}
 </head>
 {% set shell_user = g.user or guest_user %}
@@ -30,11 +31,11 @@
   <div class="app-shell" id="appShell">
     <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
       <div class="sidebar-brand-row">
-        <a class="brand" href="{{ url_for('guest.demo_faculty' if (guest_mode and shell_user.role == 'faculty') else ('guest.demo_dashboard' if guest_mode else ('main.faculty_dashboard' if shell_user.role == 'faculty' else 'main.dashboard'))) }}">
+        <a class="brand" href="{{ url_for('guest.demo_faculty' if (guest_mode and shell_user.role == 'faculty') else ('guest.demo_dashboard' if guest_mode else ('v2.placement_dashboard' if shell_user.role == 'placement_officer' else ('main.faculty_dashboard' if shell_user.role == 'faculty' else 'main.dashboard')))) }}">
           <span class="brand-mark" aria-hidden="true">S</span>
           <span class="brand-copy">
             <span>student<span class="brand-accent">pulse</span></span>
-            <small>{% if shell_user.role == 'faculty' %}{% if guest_mode %}READ-ONLY SHOWCASE{% else %}FACULTY COMMAND{% endif %}{% elif guest_mode %}READ-ONLY SAMPLE DATA{% else %}CAREER INTELLIGENCE{% endif %}</small>
+            <small>{% if shell_user.role == 'placement_officer' %}PLACEMENT INTELLIGENCE{% elif shell_user.role == 'faculty' %}{% if guest_mode %}READ-ONLY SHOWCASE{% else %}FACULTY COMMAND{% endif %}{% elif guest_mode %}READ-ONLY SAMPLE DATA{% else %}CAREER INTELLIGENCE{% endif %}</small>
           </span>
         </a>
         <button class="sidebar-collapse" id="sidebarCollapse" type="button" aria-label="Collapse sidebar" aria-pressed="false" title="Collapse sidebar">
@@ -43,7 +44,23 @@
       </div>
 
       <nav class="side-nav">
-        {% if shell_user.role == 'faculty' %}
+        {% if shell_user.role == 'placement_officer' %}
+          <div class="nav-group">
+            <div class="nav-label">PLACEMENT CELL</div>
+            <a class="nav-link {% if request.endpoint == 'v2.placement_dashboard' %}active{% endif %}" href="{{ url_for('v2.placement_dashboard') }}" title="Batch Intelligence">
+              <span class="nav-icon">{{ icon('faculty', 17) }}</span><span class="nav-text">Batch Intelligence</span>
+            </a>
+            <a class="nav-link" href="{{ url_for('v2.placement_export_csv') }}" title="Export Batch CSV">
+              <span class="nav-icon">{{ icon('download', 17) }}</span><span class="nav-text">Export Batch CSV</span>
+            </a>
+          </div>
+          <div class="nav-group nav-group-secondary">
+            <div class="nav-label">ACCOUNT</div>
+            <a class="nav-link {% if request.endpoint == 'main.settings' %}active{% endif %}" href="{{ url_for('main.settings') }}" title="Settings">
+              <span class="nav-icon">{{ icon('settings', 17) }}</span><span class="nav-text">Settings</span>
+            </a>
+          </div>
+        {% elif shell_user.role == 'faculty' %}
           <div class="nav-group">
             <div class="nav-label">FACULTY COMMAND</div>
             <a class="nav-link {% if request.endpoint in ['main.faculty_dashboard', 'main.faculty_student_report', 'guest.demo_faculty', 'guest.demo_faculty_student'] %}active{% endif %}" href="{{ url_for('guest.demo_faculty' if guest_mode else 'main.faculty_dashboard') }}" title="Cohort Overview">
@@ -116,7 +133,27 @@
             <a class="nav-link {% if request.endpoint in ['main.certifications', 'guest.demo_certifications'] %}active{% endif %}" href="{{ url_for('guest.demo_certifications' if guest_mode else 'main.certifications') }}" title="Certifications">
               <span class="nav-icon">{{ icon('certifications', 17) }}</span><span class="nav-text">Certifications</span>
             </a>
+            {% if not guest_mode %}
+            <a class="nav-link {% if request.endpoint == 'v2.github_portfolio' %}active{% endif %}" href="{{ url_for('v2.github_portfolio') }}" title="GitHub Analyzer">
+              <span class="nav-icon">{{ icon('analytics', 17) }}</span><span class="nav-text">GitHub Analyzer</span>
+            </a>
+            {% endif %}
           </div>
+
+          {% if not guest_mode %}
+          <div class="nav-group">
+            <div class="nav-label">PLACEMENT PREP</div>
+            <a class="nav-link {% if request.endpoint == 'v2.resume_builder' %}active{% endif %}" href="{{ url_for('v2.resume_builder') }}" title="Resume Builder">
+              <span class="nav-icon">{{ icon('projects', 17) }}</span><span class="nav-text">Resume Builder</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'v2.learning' %}active{% endif %}" href="{{ url_for('v2.learning') }}" title="Smart Learning">
+              <span class="nav-icon">{{ icon('plan', 17) }}</span><span class="nav-text">Smart Learning</span>
+            </a>
+            <a class="nav-link {% if request.endpoint == 'v2.jobs_board' %}active{% endif %}" href="{{ url_for('v2.jobs_board') }}" title="Jobs &amp; Tracker">
+              <span class="nav-icon">{{ icon('career', 17) }}</span><span class="nav-text">Jobs &amp; Tracker</span>
+            </a>
+          </div>
+          {% endif %}
 
           <div class="nav-group">
             <div class="nav-label">ASSESSMENT</div>
@@ -150,7 +187,7 @@
           <span class="avatar">{{ shell_user.name[:1]|upper }}</span>
           <div class="mini-profile-copy">
             <strong>{{ shell_user.name.split(' (')[0] }}</strong>
-            <small>{% if guest_mode %}Read-only Guest Demo{% elif shell_user.role == 'faculty' %}Faculty Advisor{% else %}Student Account{% endif %}</small>
+            <small>{% if guest_mode %}Read-only Guest Demo{% elif shell_user.role == 'placement_officer' %}Placement Officer{% elif shell_user.role == 'faculty' %}Faculty Advisor{% else %}Student Account{% endif %}</small>
           </div>
         </a>
       </div>
@@ -165,7 +202,7 @@
             {{ icon('menu', 19) }}
           </button>
           <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="{{ url_for('guest.demo_faculty' if (guest_mode and shell_user.role == 'faculty') else ('guest.demo_dashboard' if guest_mode else ('main.faculty_dashboard' if shell_user.role == 'faculty' else 'main.dashboard'))) }}">StudentPulse</a>
+            <a href="{{ url_for('guest.demo_faculty' if (guest_mode and shell_user.role == 'faculty') else ('guest.demo_dashboard' if guest_mode else ('v2.placement_dashboard' if shell_user.role == 'placement_officer' else ('main.faculty_dashboard' if shell_user.role == 'faculty' else 'main.dashboard')))) }}">StudentPulse</a>
             <span class="breadcrumb-sep" aria-hidden="true">/</span>
             <span class="breadcrumb-current">{% block breadcrumb %}Overview{% endblock %}</span>
           </nav>
@@ -181,7 +218,7 @@
             <kbd>Ctrl K</kbd>
           </button>
 
-          {% if shell_user.role != 'faculty' %}
+          {% if shell_user.role == 'student' %}
           <a class="button button-small button-ai topbar-quick-cta" href="{{ url_for('guest.demo_career_advisor' if guest_mode else 'main.career_advisor') }}">
             {{ icon('sparkles', 14) }}
             <span>Career Advisor</span>
@@ -244,11 +281,13 @@
                   <small>{{ shell_user.email }}</small>
                 </span>
               </div>
-              {% if shell_user.role != 'faculty' %}
+              {% if shell_user.role == 'placement_officer' %}
+                <a href="{{ url_for('v2.placement_dashboard') }}">Batch Intelligence</a>
+              {% elif shell_user.role == 'faculty' %}
+                <a href="{{ url_for('main.faculty_dashboard') }}">Faculty Command Center</a>
+              {% else %}
                 <a href="{{ url_for('main.profile') }}">My Profile</a>
                 <a href="{{ url_for('main.analytics') }}">Progress Intelligence</a>
-              {% else %}
-                <a href="{{ url_for('main.faculty_dashboard') }}">Faculty Command Center</a>
               {% endif %}
               <a href="{{ url_for('main.settings') }}">Account Settings</a>
               <form action="{{ url_for('main.logout') }}" method="post">
@@ -309,7 +348,13 @@
       <kbd>ESC</kbd>
     </label>
     <nav class="search-results" id="globalSearchResults" aria-label="Workspace pages">
-      {% if shell_user.role == 'faculty' %}
+      {% if shell_user.role == 'placement_officer' %}
+        {% set search_links = [
+          ('v2.placement_dashboard', 'Batch Intelligence'),
+          ('v2.placement_export_csv', 'Export Batch CSV'),
+          ('main.settings', 'Settings')
+        ] %}
+      {% elif shell_user.role == 'faculty' %}
         {% if guest_mode %}
           {% set search_links = [
             ('guest.demo_faculty', 'Faculty Command Center'),
@@ -347,10 +392,14 @@
           ('main.growth_plan', 'Growth Plan & Learning Calendar'),
           ('main.career_advisor', 'Career Advisor'),
           ('main.analytics', 'Progress Intelligence Center'),
+          ('main.mock_interview', 'Mock Interview Studio'),
           ('main.projects', 'Projects Portfolio'),
           ('main.certifications', 'Certifications Gallery'),
+          ('v2.github_portfolio', 'GitHub Analyzer'),
+          ('v2.resume_builder', 'Resume Builder & JD Match'),
+          ('v2.learning', 'Smart Learning Hub'),
+          ('v2.jobs_board', 'Jobs & Internship Tracker'),
           ('main.assessments', 'Assessments Log'),
-          ('main.mock_interview', 'Mock Interview Studio'),
           ('main.settings', 'Settings')
         ] %}
       {% endif %}

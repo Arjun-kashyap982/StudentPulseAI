@@ -7,7 +7,7 @@
   <div>
     <span class="eyebrow">PERSONAL LEARNING CENTER</span>
     <h1>Growth plan</h1>
-    <p>{% if profile['career_goal'] %}Weekly goals, sequenced learning tasks, deadlines, and streaks for your {{ profile['career_goal'] }} pathway.{% else %}Choose a career goal to generate a starter plan, or create custom learning tasks below.{% endif %}</p>
+    <p>{% if profile['career_goal'] %}Weekly goals, sequenced learning tasks, deadlines, and streaks for {{ 'an' if profile['career_goal'][:1]|lower in ['a', 'e', 'i', 'o', 'u'] else 'a' }} {{ profile['career_goal'] }} pathway.{% else %}Choose a career goal to generate a starter plan, or create custom learning tasks below.{% endif %}</p>
   </div>
   <div class="heading-actions">
     {% if guest_mode %}
@@ -28,24 +28,31 @@
 <section class="card" id="aiRoadmapGenerator" style="margin-bottom:22px;">
   <div class="card-top">
     <div>
-      <span class="eyebrow">OPTIONAL PROVIDER-GENERATED ROADMAP</span>
+      <span class="eyebrow">{{ (ai_status.provider_label|upper ~ '-GENERATED ROADMAP') if (ai_configured and ai_status) else 'OPTIONAL PROVIDER-GENERATED ROADMAP' }}</span>
       <h2>{{ 'Generate a tailored task set' if ai_configured else 'AI roadmap generator unavailable' }}</h2>
     </div>
+    {% if ai_configured and ai_status %}
+      <span class="badge badge-emerald">{{ ai_status.provider_label }}{% if ai_status.model %} · {{ ai_status.model }}{% endif %}</span>
+    {% else %}
+      <span class="badge badge-amber">Rules-based only</span>
+    {% endif %}
   </div>
-  <p class="muted" style="font-size:13.5px;margin:8px 0 14px;">The configured AI provider can propose 3–5 sequenced tasks for your {{ profile['career_goal'] or 'target role' }}. Review the suggestions before adding them to your plan.</p>
+  <p class="muted" style="font-size:13.5px;margin:8px 0 14px;">{{ (ai_status.provider_label if (ai_configured and ai_status) else 'The configured AI provider') }} can propose 3–5 sequenced tasks (with optional weekly/daily hints, milestones, and rationale) for your {{ profile['career_goal'] or 'target role' }}. Existing tasks and completion history are never overwritten.</p>
   {% if ai_configured %}
     <input type="hidden" id="growthPlanCsrfToken" value="{{ csrf_token() }}">
     <div class="form-row">
       <label for="growthPlanFocus">Roadmap focus
         <select id="growthPlanFocus">
           <option value="gaps" selected>Close priority skill gaps</option>
+          <option value="weekly">Personalized weekly &amp; daily plan</option>
           <option value="sprint">14-day quick-win sprint</option>
           <option value="interview">Technical interview preparation</option>
           <option value="portfolio">Portfolio project build</option>
         </select>
       </label>
-      <div style="display:flex;align-items:end;">
+      <div style="display:flex;align-items:end;gap:8px;flex-wrap:wrap;">
         <button class="button button-ai" id="generateAiPlan" type="button" {% if not profile['career_goal'] %}disabled{% endif %}>{{ icon('sparkles', 15) }} Generate tasks</button>
+        <button class="button button-secondary" id="retryAiPlan" type="button" hidden>Retry</button>
       </div>
     </div>
     {% if not profile['career_goal'] %}

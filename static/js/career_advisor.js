@@ -10,8 +10,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const token = document.getElementById("aiCsrfToken");
   const sessionInput = document.getElementById("aiSessionId");
   const sendButton = form?.querySelector('button[type="submit"]');
+  const aiConfigured = form?.dataset.aiConfigured === "true";
+  const defaultProviderLabel = form?.dataset.providerLabel || "Rules-based";
   const messages = [];
   let lastFailedQuestion = "";
+  let inFlight = false;
 
   const escapeHtml = (str) =>
     str
@@ -32,7 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const renderSafeMarkdown = (raw) => {
     const codeBlocks = [];
     const placeholder = (idx) => `@@CODE_BLOCK_${idx}@@`;
-    const withTokens = (raw || "").replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
+    const withTokens = (raw || "").replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_m, _lang, code) => {
       const idx = codeBlocks.length;
       codeBlocks.push(`<pre class="ai-code-block"><code>${escapeHtml(code.trimEnd())}</code></pre>`);
       return `\n${placeholder(idx)}\n`;
@@ -100,11 +103,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const attachRegenerateHandler = (btn) => {
     btn.addEventListener("click", async () => {
-      if (!messages.length || sendButton?.disabled) return;
+      if (!messages.length || inFlight) return;
       const last = messages[messages.length - 1];
       if (last?.role === "assistant") messages.pop();
       await sendChatRequest({ regenerate: true, targetBubble: btn.closest(".ai-message") });
     });
+  };
+
+  const AI_PROVIDER_SOURCES = new Set(["gemini", "groq", "openrouter", "ollama", "openai_compatible"]);
+
+  const buildSourcePill = (meta) => {
+    if (!meta || !meta.source) return null;
+    const pill = document.createElement("span");
+    const isFallback = meta.source === "rules_fallback" || Boolean(meta.fallback);
+    const isAi = AI_PROVIDER_SOURCES.has(meta.source) && !isFallback;
+    pill.className = `ai-source-pill ${isAi ? "is-ai" : (isFallback ? "is-fallback" : "is-rules")}`;
+    if (isAi) {
+      pill.textContent = meta.model ? `${meta.provider_label} · ${meta.model}` : (meta.provider_label || "AI-powered");
+    } else if (isFallback) {
+      pill.textContent = "Rules-based fallback";
+    } else {
+      pill.textContent = meta.provider_label || "Rules-based";
+    }
+    return pill;
   };
 
   // Format persisted messages on load
@@ -127,22 +148,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelectorAll("[data-advisor-prompt]").forEach((chip) => {
     chip.addEventListener("click", () => {
-      if (!input || input.disabled) return;
+      if (!input || input.disabled || inFlight) return;
       input.value = chip.dataset.advisorPrompt;
       input.focus();
     });
   });
 
-  const buildMessageBubble = (role, content, isLatestAssistant = false) => {
+  const buildMessageBubble = (role, content, isLatestAssistant = false, meta = null) => {
     const bubble = document.createElement("div");
     bubble.className = `ai-message ${role}`;
     bubble.dataset.rawContent = content;
 
     const header = document.createElement("div");
     header.className = "ai-msg-header";
+    const titleWrap = document.createElement("div");
+    titleWrap.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
     const label = document.createElement("strong");
     label.textContent = role === "user" ? "You" : "Career Advisor";
-    header.appendChild(label);
+    titleWrap.appendChild(label);
+    if (role === "assistant") {
+      const pill = buildSourcePill(meta);
+      if (pill) titleWrap.appendChild(pill);
+    }
+    header.appendChild(titleWrap);
 
     if (role === "assistant") {
       const actions = document.createElement("div");
@@ -171,6 +199,12 @@ document.addEventListener("DOMContentLoaded", () => {
     body.className = "ai-msg-body";
     if (role === "assistant") {
       body.innerHTML = renderSafeMarkdown(content);
+      if (meta?.warning) {
+        const note = document.createElement("p");
+        note.className = "ai-warning-inline";
+        note.textContent = `${meta.warning} Showing transparent rules-based guidance instead.`;
+        body.prepend(note);
+      }
     } else {
       const p = document.createElement("p");
       p.textContent = content;
@@ -185,8 +219,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const loader = document.createElement("div");
     loader.className = "ai-message assistant ai-typing-bubble";
     loader.id = "aiTypingIndicator";
+    const loadingText = aiConfigured
+      ? `Generating personalized guidance with ${defaultProviderLabel}…`
+      : "Checking your saved career goal & skills…";
     loader.innerHTML = `<div class="ai-msg-header"><strong>Career Advisor</strong></div>
-      <div class="ai-typing-dots"><span></span><span></span><span></span><em>Checking your saved career goal &amp; skills…</em></div>`;
+      <div class="ai-typing-dots"><span></span><span></span><span></span><em>${escapeHtml(loadingText)}</em></div>`;
     log.append(loader);
     log.scrollTop = log.scrollHeight;
     return loader;
@@ -215,10 +252,14 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const sendChatRequest = async ({ regenerate = false, targetBubble = null } = {}) => {
+    if (inFlight) return;
+    inFlight = true;
     const recentMessages = messages.slice(-12);
+    const activeQuestion = [...recentMessages].reverse().find((m) => m.role === "user")?.content || "";
     hideError();
     if (status) status.textContent = "";
     if (sendButton) sendButton.disabled = true;
+    if (retryButton) retryButton.disabled = true;
     const loader = showTypingIndicator();
 
     try {
@@ -233,21 +274,33 @@ document.addEventListener("DOMContentLoaded", () => {
           session_id: sessionInput?.value || "default",
           messages: recentMessages,
           regenerate,
+          allow_fallback: true,
         }),
       });
       if (!response.ok) throw new Error(await errorMessage(response));
       const result = await response.json();
-      messages.push({ role: "assistant", content: result.answer });
       loader.remove();
 
-      if (regenerate && targetBubble) {
-        const fresh = buildMessageBubble("assistant", result.answer, true);
-        targetBubble.replaceWith(fresh);
+      const fresh = buildMessageBubble("assistant", result.answer, true, result);
+      if (result.fallback) {
+        lastFailedQuestion = activeQuestion;
+        showError(`${result.warning || "AI provider is temporarily unavailable."} Showing rules-based fallback.`);
+        if (regenerate && targetBubble) {
+          targetBubble.replaceWith(fresh);
+        } else {
+          log.append(fresh);
+        }
+        messages.push({ role: "assistant", content: result.answer });
       } else {
-        log.append(buildMessageBubble("assistant", result.answer, true));
+        messages.push({ role: "assistant", content: result.answer });
+        if (regenerate && targetBubble) {
+          targetBubble.replaceWith(fresh);
+        } else {
+          log.append(fresh);
+        }
+        lastFailedQuestion = "";
       }
       log.scrollTop = log.scrollHeight;
-      lastFailedQuestion = "";
     } catch (error) {
       loader.remove();
       showError(error.message);
@@ -256,13 +309,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if (popped?.role === "user") lastFailedQuestion = popped.content;
       }
     } finally {
+      inFlight = false;
       if (sendButton) sendButton.disabled = false;
+      if (retryButton) retryButton.disabled = false;
       input?.focus();
     }
   };
 
   form?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (inFlight) return;
     const question = input.value.trim();
     if (!question) return;
 
@@ -275,12 +331,16 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   retryButton?.addEventListener("click", async () => {
+    if (inFlight) return;
     if (!lastFailedQuestion) {
       hideError();
       return;
     }
-    messages.push({ role: "user", content: lastFailedQuestion });
+    const lastMsg = messages[messages.length - 1];
+    if (lastMsg?.role === "assistant") messages.pop();
+    if (!messages.length || messages[messages.length - 1].role !== "user") {
+      messages.push({ role: "user", content: lastFailedQuestion });
+    }
     await sendChatRequest({ regenerate: false });
   });
-
 });

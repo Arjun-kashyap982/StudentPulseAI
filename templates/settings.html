@@ -77,22 +77,49 @@
 </section>
 
 <section class="card section-block">
-  <span class="eyebrow">AI CONFIGURATION</span>
-  <h2 style="margin:6px 0 8px;">Optional AI provider status</h2>
+  <span class="eyebrow">AI CONFIGURATION · MULTI-PROVIDER MANAGER</span>
+  <h2 style="margin:6px 0 8px;">AI provider status &amp; fallback order</h2>
   <p class="muted" style="font-size:13.5px;margin-bottom:14px;">
-    Status:
+    Active primary:
     <strong style="color:{{ 'var(--emerald)' if ai_status.configured else 'var(--amber)' }};">
-      {% if ai_status.configured %}Configured ({{ ai_status.provider_label }}{% if ai_status.model %} · {{ ai_status.model }}{% endif %}){% else %}Not configured (rules-based features remain active){% endif %}
+      {% if ai_status.configured %}{{ ai_status.provider_label }}{% if ai_status.model %} · {{ ai_status.model }}{% endif %}{% else %}Not configured (rules-based mode active){% endif %}
     </strong>
+    <br>
+    Cross-provider fallback:
+    {% if ai_status.cross_provider_fallback_enabled %}
+      <span class="badge badge-amber" style="margin-left:6px;">Enabled (follows AI_PROVIDER_ORDER)</span>
+    {% else %}
+      <span class="badge badge-emerald" style="margin-left:6px;">Disabled (strict privacy — falls back to local rules)</span>
+    {% endif %}
   </p>
+  <p class="muted" style="font-size:12.5px;margin-bottom:12px;">
+    {% if ai_status.cross_provider_fallback_enabled %}
+      When the primary provider fails, StudentPulse may try the next <strong>configured</strong> provider in <code>AI_PROVIDER_ORDER</code> (one attempt each, skipping unconfigured providers). If all fail, local rules-based fallback is used.
+    {% else %}
+      By default (<code>AI_ALLOW_CROSS_PROVIDER_FALLBACK=0</code>), if the primary provider fails, StudentPulse immediately uses local rules-based fallback and never forwards student prompts to another external provider (such as Groq, OpenRouter, or Ollama).
+    {% endif %}
+  </p>
+  {% if ai_status.providers %}
+  <div style="display:grid;gap:8px;margin-bottom:14px;">
+    {% for p in ai_status.providers %}
+    <div class="provider-status-row">
+      <div style="flex:1;min-width:200px;">
+        <strong>{{ p.provider_label }}</strong>{% if p.model %} <span class="muted">({{ p.model }})</span>{% endif %}
+        <small class="muted" style="display:block;margin-top:2px;">{{ p.policy_note }}</small>
+      </div>
+      <span class="badge {% if p.configured %}badge-emerald{% else %}count-badge{% endif %}">{{ 'Configured' if p.configured else 'Not set' }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
   <p class="muted" style="font-size:13px;">
-    To enable optional provider-backed features (AI insights, roadmap generator, and Mock Interview evaluation), configure <code>AI_API_KEY</code>, <code>AI_BASE_URL</code>, and <code>AI_MODEL</code> (plus optional <code>AI_TIMEOUT_SECONDS</code>) in your private server environment (local <code>.env</code> or hosting environment variables). Supports OpenAI and Google Gemini (OpenAI-compatible endpoint). Never place keys in source control or browser code.
+    Configure server-side environment variables in your local <code>.env</code> or Vercel Environment Variables: <code>GEMINI_API_KEY</code> (recommended; default <code>gemini-helium</code>), <code>GROQ_API_KEY</code>, <code>OPENROUTER_API_KEY</code>, <code>OLLAMA_BASE_URL</code>/<code>OLLAMA_MODEL</code> (local only), or legacy <code>AI_API_KEY</code>/<code>AI_BASE_URL</code>/<code>AI_MODEL</code>. Adjust order with <code>AI_PROVIDER_ORDER</code>. Never place keys in source control or browser code.
   </p>
 </section>
 
 <section class="card section-block">
   <span class="eyebrow">PRIVACY &amp; AI DATA BOUNDARIES</span>
   <h2 style="margin:6px 0 8px;">Private by account</h2>
-  <p class="muted" style="font-size:13.5px;">Your name and email, hashed password, profile and academic details, skill levels and evidence, projects, certifications, manually entered assessments and confidence, growth tasks, activity, feedback, and Career Advisor conversations are stored in the configured SQLite or PostgreSQL database. Career Advisor uses your saved career goal and skill gaps locally; conversation text is not sent to an external AI provider. Optional provider-backed growth-plan generation, analytics explanations, and mock-interview generation/evaluation send limited career and skill context; an interview answer is sent when required for evaluation. Account identity, college, profile notes, project descriptions, and skill evidence are excluded from provider prompts. Career Advisor conversations are retained until you clear a thread or an administrator configures and runs retention cleanup{% if ai_chat_retention_days > 0 %}; the configured cleanup window is {{ ai_chat_retention_days }} day(s){% else %}; no automatic retention window is enabled{% endif %}. Review the provider's privacy policy before enabling external AI features. Existing sessions are invalidated when your password changes or is reset. Account deletion removes your related application records after password and confirmation checks.</p>
+  <p class="muted" style="font-size:13.5px;">Your name and email, hashed password, profile and academic details, skill levels and evidence, projects, certifications, manually entered assessments and confidence, growth tasks, activity, feedback, and Career Advisor conversations are stored in the configured SQLite or PostgreSQL database. When Gemini (or another server-configured AI provider) is enabled, Career Advisor sends only your career goal, readiness, degree, interests, saved skills/gaps, and project titles/technologies (excluding name, email, college, and profile URLs) with <code>store=False</code> on the official Gemini API; when unconfigured or unavailable, Career Advisor runs locally using transparent rules. Growth-plan generation, analytics explanations, and mock-interview generation/evaluation send limited career and skill context; an interview answer is sent when required for evaluation. Career Advisor conversations are retained until you clear a thread or an administrator configures and runs retention cleanup{% if ai_chat_retention_days > 0 %}; the configured cleanup window is {{ ai_chat_retention_days }} day(s){% else %}; no automatic retention window is enabled{% endif %}. Review the provider's privacy policy before enabling external AI features. Existing sessions are invalidated when your password changes or is reset. Account deletion removes your related application records after password and confirmation checks.</p>
 </section>
 {% endblock %}

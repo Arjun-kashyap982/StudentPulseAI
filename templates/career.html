@@ -183,4 +183,34 @@
     </table>
   </div>
 </section>
+
+{% if not guest_mode %}
+<section class="card section-block" aria-label="Side-by-side role comparison">
+  <div class="card-top">
+    <div>
+      <span class="eyebrow">ROLE COMPARISON</span>
+      <h2>Compare two career pathways side-by-side</h2>
+    </div>
+  </div>
+  <div class="form-row" style="align-items:end;">
+    <label>Role A
+      <select id="compareRoleA">
+        {% for path in career_matches %}
+          <option value="{{ path.name }}" {% if loop.index0 == 0 %}selected{% endif %}>{{ path.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Role B
+      <select id="compareRoleB">
+        {% for path in career_matches %}
+          <option value="{{ path.name }}" {% if loop.index0 == 1 %}selected{% endif %}>{{ path.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="button button-secondary" type="button" id="compareRolesBtn">Compare roles</button>
+  </div>
+  <div id="compareRolesResult" class="career-requirement" hidden style="margin-top:14px;display:grid;gap:8px;font-size:13px;"></div>
+</section>
+<script src="{{ url_for('static', filename='js/career_compare.js') }}" defer></script>
+{% endif %}
 {% endblock %}

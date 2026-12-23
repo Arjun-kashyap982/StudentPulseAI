@@ -34,7 +34,7 @@
     </div>
     <div class="gauge-ring" style="width:118px;height:118px;--progress:{{ data.analysis.readiness }}%" role="img" aria-label="Career readiness {{ data.analysis.readiness }} percent">
       <div class="gauge-ring-inner">
-        <strong style="font-size:26px;">{{ data.analysis.readiness }}<small>%</small></strong>
+        <strong style="font-size:26px;" data-counter="{{ data.analysis.readiness }}">{{ data.analysis.readiness }}<small>%</small></strong>
         <span>Readiness</span>
       </div>
     </div>
@@ -42,21 +42,21 @@
 
   <article class="card analytics-stat-card">
     <span class="eyebrow">ASSESSMENT AVG</span>
-    <strong>{% if data.assessment_average is not none %}{{ data.assessment_average }}%{% else %}—{% endif %}</strong>
-    <span class="muted" style="font-size:12.5px;">{% if data.assessment_average is not none %}{{ data.assessment_count }} results ({{ data.period_label }}){% else %}No results in window{% endif %}</span>
+    <strong {% if data.assessment_average is not none %}data-counter="{{ data.assessment_average }}"{% endif %}>{% if data.assessment_average is not none %}{{ data.assessment_average }}<small>%</small>{% else %}—{% endif %}</strong>
+    <span class="muted" style="font-size:12.5px;">{% if data.assessment_average is not none %}{{ data.assessment_count }} result{% if data.assessment_count != 1 %}s{% endif %} ({{ data.period_label }}){% else %}No results in window{% endif %}</span>
     <a href="{{ url_for('main.assessments') }}">Manage assessments &rarr;</a>
   </article>
 
   <article class="card analytics-stat-card">
     <span class="eyebrow">EVIDENCE COVERAGE</span>
-    <strong>{% if data.evidence_map.total %}{{ data.evidence_map.coverage_percent }}%{% else %}—{% endif %}</strong>
+    <strong {% if data.evidence_map.total %}data-counter="{{ data.evidence_map.coverage_percent }}"{% endif %}>{% if data.evidence_map.total %}{{ data.evidence_map.coverage_percent }}<small>%</small>{% else %}—{% endif %}</strong>
     <span class="muted" style="font-size:12.5px;">{% if data.evidence_map.total %}{{ data.evidence_map.covered }} of {{ data.evidence_map.total }} skills linked{% else %}Select a career goal{% endif %}</span>
     <a href="{{ url_for('main.projects') }}">Link projects &rarr;</a>
   </article>
 
   <article class="card analytics-stat-card">
     <span class="eyebrow">WEEKLY GOAL</span>
-    <strong>{{ data.weekly_progress }}%</strong>
+    <strong data-counter="{{ data.weekly_progress }}">{{ data.weekly_progress }}<small>%</small></strong>
     <span class="muted" style="font-size:12.5px;">{{ data.weekly_completed }} / {{ data.weekly_goal }} tasks (7d)</span>
     <a href="{{ url_for('main.growth_plan') }}">Open growth plan &rarr;</a>
   </article>
@@ -130,7 +130,10 @@
       </div>
       <p class="muted" style="font-size:13px;margin-bottom:14px;">When configured, the AI provider returns three evidence-grounded observations from limited role-alignment, assessment, and task-progress data. This explanation is separate from the deterministic analytics above.</p>
       {% if ai_configured %}
-        <button class="button button-ai" id="generateAnalyticsInsight" type="button">Generate insights &rarr;</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="button button-ai" id="generateAnalyticsInsight" type="button">Generate insights &rarr;</button>
+          <span class="ai-source-pill is-ai" id="analyticsAiSourcePill" {% if not (ai_status and ai_status.configured) %}hidden{% endif %}>{{ ai_status.provider_label if ai_status else '' }}{% if ai_status and ai_status.model %} · {{ ai_status.model }}{% endif %}</span>
+        </div>
       {% else %}
         <p class="muted" style="font-size:12.5px;margin-top:8px;">Provider-generated insights are currently unavailable; the saved-data charts and rules-based diagnostics still work normally.</p>
       {% endif %}

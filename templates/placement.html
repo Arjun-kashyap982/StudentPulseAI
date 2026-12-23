@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Placement Intelligence — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Placement Intelligence{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow" style="color:var(--violet);">PLACEMENT OFFICER COMMAND CENTER</span>
+    <h1>Batch Readiness &amp; Role Matching</h1>
+    <p>Batch-scoped readiness analytics, top missing skills, mentoring priorities, and role-wise student matching. Only explicitly authorized batches appear here.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-secondary" href="{{ url_for('v2.placement_export_csv') }}">{{ icon('download', 15) }} Export Batch CSV</a>
+  </div>
+</section>
+
+<section class="kpi-strip" style="margin-top:0;margin-bottom:24px;">
+  <div class="kpi-cell">
+    <span class="eyebrow">AUTHORIZED STUDENTS</span>
+    <strong class="tabular" data-counter="{{ data.total_students }}" data-counter-suffix="">{{ data.total_students }}</strong>
+    <small>{{ data.grants|length }} batch grant{% if data.grants|length != 1 %}s{% endif %}</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">BATCH AVG READINESS</span>
+    <strong class="tabular" data-counter="{{ data.avg_readiness }}">{{ data.avg_readiness }}<small>%</small></strong>
+    <small>Deterministic skill average</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">ROLE-READY (70%+)</span>
+    <strong class="tabular" data-counter="{{ data.ready_count }}" data-counter-suffix="" style="color:var(--emerald);">{{ data.ready_count }}</strong>
+    <small>Ready for interviews &amp; drives</small>
+  </div>
+  <div class="kpi-cell">
+    <span class="eyebrow">NEEDS SUPPORT (&lt;40%)</span>
+    <strong class="tabular" data-counter="{{ data.needs_support_count }}" data-counter-suffix="" style="color:{{ 'var(--rose)' if data.needs_support_count else 'var(--emerald)' }};">{{ data.needs_support_count }}</strong>
+    <small>Prioritize mentoring</small>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-top" style="align-items:end;flex-wrap:wrap;gap:14px;">
+    <div>
+      <span class="eyebrow">ROLE-WISE MATCHING</span>
+      <h2>Authorized student roster</h2>
+    </div>
+    <form method="get" class="placement-filter-bar">
+      <label style="font-size:12.5px;">Role
+        <select name="role" style="min-width:170px;">
+          <option value="">All roles</option>
+          {% for r in roles %}
+            <option value="{{ r }}" {% if role_filter == r %}selected{% endif %}>{{ r }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label style="font-size:12.5px;">Min readiness (%)
+        <input type="number" name="min_readiness" min="0" max="100" value="{{ min_readiness }}" style="width:105px;">
+      </label>
+      <button class="button button-primary button-small" type="submit">Apply filter</button>
+    </form>
+  </div>
+  {% if data.matched_students %}
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Degree / Grad</th>
+          <th>Target Role</th>
+          <th>Readiness</th>
+          <th>Assess Avg</th>
+          <th>Projects</th>
+          <th>Active Apps</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in data.matched_students %}
+        <tr>
+          <td><strong>{{ s.name }}</strong><br><small class="muted">{{ s.email }}</small></td>
+          <td>{{ s.degree }} · {{ s.target_graduation }}</td>
+          <td>{{ s.career_goal }}</td>
+          <td><span class="badge {% if s.readiness >= 70 %}badge-emerald{% elif s.readiness >= 40 %}badge-amber{% else %}badge-rose{% endif %}">{{ s.readiness }}%</span></td>
+          <td class="tabular">{% if s.assessment_avg is not none %}{{ s.assessment_avg }}%{% else %}—{% endif %}</td>
+          <td class="tabular">{{ s.project_count }}</td>
+          <td class="tabular">{{ s.active_applications }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <strong>No authorized students match these filters</strong>
+    <p>{% if not data.grants %}An administrator must grant batch access using <code>flask --app app grant-batch-access</code>.{% else %}Adjust your role or readiness threshold above.{% endif %}</p>
+  </div>
+  {% endif %}
+</section>
+
+<div class="placement-insights-grid">
+  <section class="card">
+    <span class="eyebrow">TOP BATCH SKILL GAPS</span>
+    <h2 style="margin:4px 0 14px;">Most commonly missing</h2>
+    {% if data.top_gaps %}
+      <div style="display:grid;gap:10px;">
+        {% for g_item in data.top_gaps %}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:var(--radius-sm);background:var(--bg-elevated);border:1px solid var(--border);font-size:13px;">
+          <strong>{{ g_item.skill }}</strong>
+          <span class="badge badge-amber">{{ g_item.count }} student{% if g_item.count != 1 %}s{% endif %}</span>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted" style="font-size:13px;">No skill gaps recorded for authorized students.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <span class="eyebrow">MENTORING RECOMMENDATIONS</span>
+    <h2 style="margin:4px 0 14px;">Batch action items</h2>
+    <ul style="margin:0;padding-left:18px;display:grid;gap:10px;font-size:13.5px;line-height:1.55;">
+      {% for rec in data.mentoring_recommendations %}
+      <li>{{ rec }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Resume Builder &amp; ATS-Style Analyzer — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Resume Builder{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow" style="color:var(--violet);">PLACEMENT PREPARATION</span>
+    <h1>Resume Builder &amp; Job Match</h1>
+    <p>Build a clean, print-ready resume from your saved profile, run an ATS-style checklist, match against a job description, and follow coding practice tracks.</p>
+  </div>
+  <div class="heading-actions">
+    <button class="button button-secondary" type="button" id="printResumeBtn">Print / Save PDF</button>
+    <a class="button button-primary" href="{{ url_for('main.mock_interview') }}">Mock Interview &rarr;</a>
+  </div>
+</section>
+
+<div class="ai-notice" role="status">
+  <strong>Honesty notice:</strong> The ATS-style score below is an automated checklist heuristic (sections, action verbs, length, and keyword overlap). It is <strong>not</strong> an actual employer ATS result or hiring prediction.
+</div>
+
+<div class="assessment-layout">
+  <!-- Left: Editable Resume Builder -->
+  <section class="card">
+    <div class="card-top">
+      <div>
+        <span class="eyebrow">STRUCTURED DRAFT</span>
+        <h2>Your resume</h2>
+      </div>
+      <span class="badge {% if ats.estimate_score >= 75 %}badge-emerald{% elif ats.estimate_score >= 50 %}badge-amber{% else %}badge-rose{% endif %}">
+        ATS-style estimate: {{ ats.estimate_score }}/100
+      </span>
+    </div>
+
+    <form method="post" class="form-stack" id="resumeForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="save">
+      <div class="form-row">
+        <label>Resume title
+          <input name="title" maxlength="120" value="{{ resume.title or 'Primary Resume' }}" required>
+        </label>
+        <label>Target role
+          <select name="target_role" id="resumeTargetRole">
+            <option value="">Select target role…</option>
+            {% for r in roles %}
+              <option value="{{ r }}" {% if resume.target_role == r %}selected{% endif %}>{{ r }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>Professional summary
+        <textarea name="summary" rows="3" maxlength="1500" placeholder="2–3 concise lines highlighting your strengths and career focus.">{{ resume.summary or '' }}</textarea>
+      </label>
+      <label>Education
+        <textarea name="education_text" rows="2" maxlength="1000" placeholder="e.g. MCA | KIET University | Expected 2027">{{ resume.education_text or '' }}</textarea>
+      </label>
+      <label>Skills (comma-separated — list only skills you can defend)
+        <input name="skills_text" maxlength="1000" value="{{ resume.skills_text or '' }}" placeholder="Python, SQL, Flask, Git, Data Structures">
+      </label>
+      <label>Projects
+        <textarea name="projects_text" rows="5" maxlength="3500" placeholder="Project Name — Tech stack&#10;Action + tool + measurable outcome.">{{ resume.projects_text or '' }}</textarea>
+      </label>
+      <label>Experience / Internships (optional)
+        <textarea name="experience_text" rows="3" maxlength="3000" placeholder="Leave blank or describe genuine internships, freelance, or leadership work.">{{ resume.experience_text or '' }}</textarea>
+      </label>
+      <div class="form-row">
+        <label>Certifications
+          <textarea name="certifications_text" rows="2" maxlength="1500">{{ resume.certifications_text or '' }}</textarea>
+        </label>
+        <label>Links (GitHub / LinkedIn / Portfolio)
+          <textarea name="links_text" rows="2" maxlength="600" placeholder="https://github.com/username">{{ resume.links_text or '' }}</textarea>
+        </label>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="button button-primary" type="submit">Save resume draft</button>
+        <button class="button button-secondary" type="button" id="refreshAtsBtn">Re-check ATS-style score</button>
+      </div>
+    </form>
+
+    <!-- Print-friendly preview -->
+    <div id="resumePrintPreview" class="career-requirement" style="margin-top:20px;">
+      <span class="eyebrow">PRINT PREVIEW</span>
+      <h2 style="margin-top:6px;">{{ resume.display_name }}</h2>
+      <p class="muted" style="font-size:12.5px;">{{ resume.display_email }}{% if resume.links_text %} · {{ resume.links_text|replace('\n', ' · ') }}{% endif %}</p>
+      {% if resume.summary %}<p style="margin-top:8px;font-size:13px;">{{ resume.summary }}</p>{% endif %}
+      {% if resume.education_text %}<p style="margin-top:8px;font-size:13px;"><strong>Education:</strong> {{ resume.education_text }}</p>{% endif %}
+      {% if resume.skills_text %}<p style="margin-top:6px;font-size:13px;"><strong>Skills:</strong> {{ resume.skills_text }}</p>{% endif %}
+      {% if resume.projects_text %}<p style="margin-top:6px;font-size:13px;white-space:pre-line;"><strong>Projects:</strong><br>{{ resume.projects_text }}</p>{% endif %}
+      {% if resume.experience_text %}<p style="margin-top:6px;font-size:13px;white-space:pre-line;"><strong>Experience:</strong><br>{{ resume.experience_text }}</p>{% endif %}
+      {% if resume.certifications_text %}<p style="margin-top:6px;font-size:13px;white-space:pre-line;"><strong>Certifications:</strong><br>{{ resume.certifications_text }}</p>{% endif %}
+    </div>
+  </section>
+
+  <!-- Right: ATS-style checklist, JD Matcher & Coding Practice -->
+  <div style="display:grid;gap:18px;align-content:start;">
+    <section class="card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">ATS-STYLE CHECKLIST</span>
+          <h2>Resume quality estimate</h2>
+        </div>
+        <strong class="tabular" id="atsScoreNum" style="font-size:20px;color:var(--violet);">{{ ats.estimate_score }}%</strong>
+      </div>
+      <div id="atsChecksList" style="display:grid;gap:8px;">
+        {% for chk in ats.checks %}
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);font-size:12.5px;">
+          <div>
+            <strong>{% if chk.passed %}✓{% else %}○{% endif %} {{ chk.label }}</strong>
+            <small class="muted" style="display:block;margin-top:2px;">{{ chk.hint }}</small>
+          </div>
+          <span class="badge {% if chk.passed %}badge-emerald{% else %}badge-amber{% endif %}">{{ chk.points }} pts</span>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="muted" id="atsStatus" role="status" hidden style="font-size:12px;margin-top:8px;"></p>
+      <p class="muted" style="font-size:11.5px;margin-top:10px;">{{ ats.disclaimer }}</p>
+    </section>
+
+    <section class="card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">JOB DESCRIPTION MATCHER</span>
+          <h2>Compare against a real JD</h2>
+        </div>
+      </div>
+      <input type="hidden" id="resumeCsrfToken" value="{{ csrf_token() }}">
+      <label class="form-stack">
+        <span style="font-size:13px;font-weight:600;">Paste job description (max 8,000 chars)</span>
+        <textarea id="jdInput" rows="4" maxlength="8000" placeholder="Paste role responsibilities and required skills here…"></textarea>
+      </label>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;">
+        <button class="button button-primary button-small" id="matchJdBtn" type="button">Match keywords</button>
+        {% if ai_status and ai_status.configured %}
+        <label style="font-size:12px;display:flex;align-items:center;gap:5px;">
+          <input type="checkbox" id="matchJdUseAi"> Include {{ ai_status.provider_label }} tailoring tips
+        </label>
+        {% endif %}
+      </div>
+      <p class="muted" id="jdMatchStatus" role="status" style="font-size:12.5px;margin-top:8px;"></p>
+      <div id="jdMatchResult" class="career-requirement" hidden style="margin-top:10px;display:grid;gap:8px;font-size:13px;"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">CODING PRACTICE</span>
+          <h2>Recommended study tracks</h2>
+        </div>
+      </div>
+      <div style="display:grid;gap:10px;">
+        {% for track in coding_tracks %}
+        <div class="career-requirement">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>{{ track.skill }}</strong>
+            {% if track.is_gap %}<span class="badge badge-amber">Skill gap</span>{% else %}<span class="badge badge-emerald">Reinforce</span>{% endif %}
+          </div>
+          <ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px;">
+            {% for item in track['items'] %}
+            <li style="margin-bottom:4px;">
+              <a class="text-link" href="{{ item.resource }}" target="_blank" rel="noopener noreferrer">{{ item.topic }}</a>
+              <span class="muted">({{ item.difficulty }})</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/resume.js') }}" defer></script>{% endblock %}

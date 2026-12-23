@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}GitHub Portfolio Intelligence — StudentPulse AI{% endblock %}
+{% block breadcrumb %}GitHub Portfolio{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow" style="color:var(--violet);">PORTFOLIO INTELLIGENCE</span>
+    <h1>GitHub Portfolio Analyzer</h1>
+    <p>Analyze public repositories, languages, README quality, and portfolio recommendations using the official GitHub REST API. We never ask for your GitHub password.</p>
+  </div>
+  <div class="heading-actions">
+    {% if oauth_configured %}
+      <a class="button button-secondary" href="{{ url_for('v2.github_oauth_start') }}">Connect via GitHub OAuth</a>
+    {% endif %}
+    {% if connection %}
+    <form method="post" data-confirm="Remove your cached GitHub snapshot and connection?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="disconnect">
+      <button class="button button-danger button-small" type="submit">Disconnect</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card" style="margin-bottom:20px;">
+  <form method="post" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="scan">
+    <label style="flex:1;min-width:220px;">GitHub username (public profile only)
+      <input name="github_username" maxlength="39" value="{{ connection.username if connection else '' }}" placeholder="e.g. Arjun-kashyap982" required>
+    </label>
+    <button class="button button-primary" type="submit">Analyze public repos</button>
+  </form>
+  <p class="muted" style="font-size:12px;margin-top:8px;">Public API rate limit: 60 requests/hour unauthenticated (cached 30 min) or 5,000/hour with GitHub OAuth. No passwords or write scopes are ever requested.</p>
+</section>
+
+{% if connection %}
+<section class="momentum-banner" style="margin-bottom:20px;">
+  <div class="momentum-stat">
+    <span class="eyebrow">PROFILE</span>
+    <strong style="font-size:18px;">@{{ connection.profile.login }}</strong>
+    <small><a class="text-link" href="{{ connection.profile.html_url }}" target="_blank" rel="noopener noreferrer">Open GitHub &rarr;</a></small>
+  </div>
+  <div class="momentum-stat">
+    <span class="eyebrow">ORIGINAL REPOS</span>
+    <strong>{{ connection.summary.original_repos }}</strong>
+    <small>{{ connection.summary.analyzed_count }} analyzed · {{ connection.profile.public_repos }} public total</small>
+  </div>
+  <div class="momentum-stat">
+    <span class="eyebrow">STARS / FORKS</span>
+    <strong>{{ connection.summary.total_stars }} / {{ connection.summary.total_forks }}</strong>
+    <small>Across analyzed repos</small>
+  </div>
+  <div class="momentum-stat">
+    <span class="eyebrow">TOP LANGUAGE</span>
+    <strong>{{ connection.summary.languages[0].language if connection.summary.languages else '—' }}</strong>
+    <small>Synced {{ connection.last_synced_at[:10] if connection.last_synced_at else 'now' }}</small>
+  </div>
+</section>
+
+<div class="assessment-layout">
+  <section class="card">
+    <div class="card-top">
+      <div><span class="eyebrow">REPOSITORIES</span><h2>Recent public projects</h2></div>
+      <span class="source-tag">{{ connection.summary.source_label }}</span>
+    </div>
+    <div style="display:grid;gap:12px;">
+      {% for repo in connection.repos %}
+      <article class="career-requirement">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+          <div>
+            <a class="text-link" href="{{ repo.url }}" target="_blank" rel="noopener noreferrer"><strong>{{ repo.name }}</strong></a>
+            {% if repo.is_fork %}<span class="count-badge">Fork</span>{% endif %}
+            {% if repo.language %}<span class="badge badge-blue">{{ repo.language }}</span>{% endif %}
+          </div>
+          <small class="muted">★ {{ repo.stars }} · ⑂ {{ repo.forks }} · Updated {{ repo.updated_at }}</small>
+        </div>
+        {% if repo.description %}<p class="muted" style="font-size:12.5px;margin-top:4px;">{{ repo.description }}</p>{% endif %}
+        {% if repo.readme_quality %}
+        <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+          <span class="badge {% if repo.readme_quality.score >= 80 %}badge-emerald{% elif repo.readme_quality.score >= 50 %}badge-amber{% else %}badge-rose{% endif %}">
+            README quality: {{ repo.readme_quality.score }}%
+          </span>
+          <span class="muted">({{ repo.readme_quality.passed }}/{{ repo.readme_quality.total }} checks passed)</span>
+        </div>
+        {% endif %}
+      </article>
+      {% else %}
+      <p class="muted">No public repositories returned.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div style="display:grid;gap:18px;align-content:start;">
+    <section class="card">
+      <span class="eyebrow">LANGUAGE BREAKDOWN</span>
+      <h2 style="margin:4px 0 12px;">Observed stack</h2>
+      <div style="display:grid;gap:8px;">
+        {% for item in connection.summary.languages %}
+        <div style="display:flex;justify-content:space-between;font-size:13px;">
+          <strong>{{ item.language }}</strong>
+          <span class="count-badge">{{ item.count }} repo{% if item.count != 1 %}s{% endif %}</span>
+        </div>
+        {% else %}
+        <p class="muted" style="font-size:13px;">No primary languages detected.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="card">
+      <span class="eyebrow">PORTFOLIO RECOMMENDATIONS</span>
+      <h2 style="margin:4px 0 12px;">Next improvements</h2>
+      <ul style="margin:0;padding-left:18px;display:grid;gap:8px;font-size:13px;">
+        {% for rec in connection.summary.recommendations %}
+        <li>{{ rec }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+{% else %}
+<section class="card">
+  <div class="empty-state">
+    <strong>No GitHub portfolio synced yet</strong>
+    <p>Enter your public GitHub username above to analyze repositories, languages, and README quality.</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -204,9 +204,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const selectNode = (node) => {
     svg.querySelectorAll(".graph-node").forEach((el) => el.classList.toggle("is-selected", el.dataset.name === node.name));
     document.getElementById("inspectorTitle").textContent = node.name;
-    document.getElementById("inspectorBadges").innerHTML =
-      `<span class="skill-status ${node.status.toLowerCase()}">${node.status}</span>` +
-      `<span class="priority-pill ${node.priority.toLowerCase()}">${node.priority} priority</span>`;
+    const badgesWrap = document.getElementById("inspectorBadges");
+    const statusBadge = document.createElement("span");
+    statusBadge.className = `skill-status ${node.status.toLowerCase()}`;
+    statusBadge.textContent = node.status;
+    const priorityBadge = document.createElement("span");
+    priorityBadge.className = `priority-pill ${node.priority.toLowerCase()}`;
+    priorityBadge.textContent = `${node.priority} priority`;
+    badgesWrap.replaceChildren(statusBadge, priorityBadge);
     document.getElementById("inspectorExplanation").textContent = node.explanation;
     document.getElementById("inspectorCurrent").textContent = `${node.level_label} (${node.score}%)`;
     document.getElementById("inspectorTarget").textContent = node.target_label;

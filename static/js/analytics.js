@@ -416,9 +416,20 @@ document.addEventListener("DOMContentLoaded", () => {
           result.textContent = payload.insight;
           result.hidden = false;
         }
-        if (status) status.textContent = "Grounded in the records currently saved to your account.";
+        const pill = document.getElementById("analyticsAiSourcePill");
+        if (pill && payload.provider_label) {
+          pill.textContent = payload.model ? `${payload.provider_label} · ${payload.model}` : payload.provider_label;
+          pill.hidden = false;
+        }
+        if (status) {
+          status.style.color = "";
+          status.textContent = "Grounded in the records currently saved to your account.";
+        }
       } catch (error) {
-        if (status) status.textContent = error.message;
+        if (status) {
+          status.style.color = "var(--rose, #f43f5e)";
+          status.textContent = error.message;
+        }
       } finally {
         if (skeleton) skeleton.hidden = true;
         aiButton.disabled = false;

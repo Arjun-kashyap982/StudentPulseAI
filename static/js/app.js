@@ -29,9 +29,13 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-counter]").forEach((counter) => {
     const target = Number(counter.dataset.counter);
     if (!Number.isFinite(target) || target < 0) return;
-    const suffix = counter.dataset.counterSuffix || "%";
+    const suffix = counter.dataset.counterSuffix !== undefined ? counter.dataset.counterSuffix : "%";
     const renderFinal = () => {
-      counter.innerHTML = `${target}<small>${suffix}</small>`;
+      if (suffix) {
+        counter.innerHTML = `${target}<small>${suffix}</small>`;
+      } else {
+        counter.textContent = String(target);
+      }
     };
     if (
       target === 0 ||
@@ -41,12 +45,17 @@ document.addEventListener("DOMContentLoaded", () => {
       renderFinal();
       return;
     }
-    const duration = 600;
+    const duration = 680;
     const startedAt = performance.now();
     const tick = (now) => {
       const progress = Math.min((now - startedAt) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      counter.innerHTML = `${Math.round(target * eased)}<small>${suffix}</small>`;
+      const current = Math.round(target * eased);
+      if (suffix) {
+        counter.innerHTML = `${current}<small>${suffix}</small>`;
+      } else {
+        counter.textContent = String(current);
+      }
       if (progress < 1) {
         requestAnimationFrame(tick);
       } else {
@@ -54,8 +63,57 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
     requestAnimationFrame(tick);
-    window.setTimeout(renderFinal, duration + 150);
+    window.setTimeout(renderFinal, duration + 180);
   });
+
+  // Animated SVG readiness ring draw-in
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll(".overview-gauge-fill").forEach((circle) => {
+      const targetOffset = circle.getAttribute("stroke-dashoffset");
+      const total = circle.getAttribute("stroke-dasharray") || "314.16";
+      if (!targetOffset) return;
+      circle.style.transition = "none";
+      circle.setAttribute("stroke-dashoffset", total);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          circle.style.transition = "stroke-dashoffset 0.95s cubic-bezier(0.22, 1, 0.36, 1)";
+          circle.setAttribute("stroke-dashoffset", targetOffset);
+        });
+      });
+    });
+  }
+
+  // Sticky topbar subtle scroll shadow
+  const topbar = document.querySelector(".topbar");
+  if (topbar) {
+    const onScroll = () => topbar.classList.toggle("is-scrolled", window.scrollY > 8);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  // Scroll-reveal for below-the-fold sections (graceful fallback if unsupported/reduced-motion)
+  const revealEls = [...document.querySelectorAll(".sp-reveal")];
+  if (revealEls.length) {
+    if (
+      !("IntersectionObserver" in window) ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      revealEls.forEach((el) => el.classList.add("is-visible"));
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-visible");
+              io.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+      );
+      revealEls.forEach((el) => io.observe(el));
+    }
+  }
 
   document.querySelectorAll("[data-progress-bar]").forEach((progressBar) => {
     const fill = progressBar.querySelector("[data-progress-width]");
@@ -74,9 +132,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const text = styles.getPropertyValue("--text-muted").trim();
     const secondaryText = styles.getPropertyValue("--text-secondary").trim();
     const grid = styles.getPropertyValue("--border").trim();
+    const surface = styles.getPropertyValue("--bg-surface").trim() || "#ffffff";
     Chart.defaults.color = text;
     Object.values(Chart.instances).forEach((chart) => {
       chart.options.color = text;
+      if (chart.config?.type === "doughnut" || chart.config?.type === "pie") {
+        (chart.data?.datasets || []).forEach((ds) => {
+          ds.borderColor = surface;
+        });
+      }
+      if (chart.data?.datasets) {
+        chart.data.datasets.forEach((ds) => {
+          if (ds.pointBorderColor && chart.config?.type === "line") {
+            ds.pointBorderColor = surface;
+          }
+        });
+      }
       if (chart.options.scales) {
         Object.values(chart.options.scales).forEach((scale) => {
           if (scale.ticks) scale.ticks.color = text;

@@ -5,20 +5,36 @@
 {% block content %}
 {% set gap_skills = analysis.skills|rejectattr('status', 'equalto', 'Strong')|list %}
 {% set top_gap = gap_skills[0].name if gap_skills else (analysis.skills[0].name if analysis.skills else 'Python') %}
+{% set use_live_ai = ai_configured and not guest_mode %}
 
 <section class="page-heading">
   <div>
-    <span class="eyebrow" style="color:var(--violet);">PERSONALIZED, RULE-BASED CAREER SUPPORT</span>
+    <span class="eyebrow" style="color:var(--violet);">
+      {% if use_live_ai %}{{ icon('sparkles', 12) }} {{ ai_status.provider_label|upper }}-POWERED · RULES-BASED FALLBACK{% else %}PERSONALIZED, RULE-BASED CAREER SUPPORT{% endif %}
+    </span>
     <h1>Career Advisor</h1>
-    <p>Get practical guidance based on your saved career goal, readiness, and skill gaps. Advice is produced by transparent in-app rules, not an external AI service.</p>
+    <p>
+      {% if use_live_ai %}
+        Get personalized guidance, plain-language skill-gap explanations, practical project ideas, and roadmaps powered by {{ ai_status.provider_label }}{% if ai_status.model %} (<code>{{ ai_status.model }}</code>){% endif %}. Transparent in-app rules remain active as a fallback.
+      {% else %}
+        Get practical guidance based on your saved career goal, readiness, and skill gaps. Advice is produced by transparent in-app rules, not an external AI service.
+      {% endif %}
+    </p>
   </div>
   <div class="heading-actions">
+    <span class="badge {% if use_live_ai %}badge-emerald{% else %}badge-amber{% endif %}" id="advisorModeBadge">
+      {% if use_live_ai %}{{ ai_status.provider_label }}{% if ai_status.model %} · {{ ai_status.model }}{% endif %}{% else %}Rule-based mode{% endif %}
+    </span>
     <a class="button button-secondary" href="{{ url_for('main.career_advisor', session='session-' ~ range(1000, 9999)|random) }}">{{ icon('plus', 15) }} New conversation</a>
   </div>
 </section>
 
 <div class="ai-privacy-note">
-  <strong>Privacy:</strong> Guidance is calculated inside this app from your saved career goal (<strong>{{ analysis.role or 'not selected' }}</strong>), readiness (<strong>{{ analysis.readiness }}%</strong>), and skill gaps. Your messages are not sent to an external AI provider. Conversation history is stored in your account until you clear the thread or an administrator runs configured retention cleanup{% if ai_chat_retention_days > 0 %} ({{ ai_chat_retention_days }} days){% else %}; no automatic retention period is enabled{% endif %}.
+  {% if use_live_ai %}
+    <strong>Privacy &amp; grounding:</strong> Requests send only your career goal (<strong>{{ analysis.role or 'not selected' }}</strong>), readiness (<strong>{{ analysis.readiness }}%</strong>), degree, interests, saved skills/gaps, and project titles/technologies to {{ ai_status.provider_label }} with temporary processing (<code>store=False</code>). Your name, email, college, and profile URLs are excluded. If AI is unavailable, Career Advisor falls back to local rules. Conversation history is stored in your account until cleared or removed by configured retention cleanup{% if ai_chat_retention_days > 0 %} ({{ ai_chat_retention_days }} days){% else %}; no automatic retention period is enabled{% endif %}.
+  {% else %}
+    <strong>Privacy:</strong> Guidance is calculated inside this app from your saved career goal (<strong>{{ analysis.role or 'not selected' }}</strong>), readiness (<strong>{{ analysis.readiness }}%</strong>), and skill gaps. Your messages are not sent to an external AI provider. Conversation history is stored in your account until you clear the thread or an administrator runs configured retention cleanup{% if ai_chat_retention_days > 0 %} ({{ ai_chat_retention_days }} days){% else %}; no automatic retention period is enabled{% endif %}.
+  {% endif %}
 </div>
 
 <div class="ai-coach-shell">
@@ -51,11 +67,13 @@
         <span class="eyebrow" style="color:var(--violet);">CAREER GUIDANCE · {{ active_session }}</span>
         <h2>Career Advisor</h2>
       </div>
-      <span class="source-tag">Rule-based · {{ analysis.readiness }}% readiness</span>
+      <span class="source-tag">{{ (ai_status.provider_label if use_live_ai else 'Rule-based') }} · {{ analysis.readiness }}% readiness</span>
     </div>
 
     <div class="prompt-chips" aria-label="Career guidance topics">
       <button class="prompt-chip" type="button" data-advisor-prompt="What skill should I practice first for {{ analysis.role or 'my career goal' }}?">Skill suggestions</button>
+      <button class="prompt-chip" type="button" data-advisor-prompt="Explain my current skill gaps in simple language and suggest a realistic 4-week roadmap for {{ analysis.role or 'my target role' }}.">Learning roadmap</button>
+      <button class="prompt-chip" type="button" data-advisor-prompt="Suggest 2 practical college projects I can build next to strengthen {{ top_gap }} for {{ analysis.role or 'my target role' }}.">Project ideas</button>
       <button class="prompt-chip" type="button" data-advisor-prompt="How should I prepare for campus placement for {{ analysis.role or 'my target role' }}?">Placement preparation</button>
       <button class="prompt-chip" type="button" data-advisor-prompt="Give me resume guidance for {{ analysis.role or 'my target role' }}.">Resume guidance</button>
       <button class="prompt-chip" type="button" data-advisor-prompt="Help me practice an interview question for {{ analysis.role or 'my target role' }}.">Interview preparation</button>
@@ -89,10 +107,10 @@
               <strong>Strengthen {{ top_gap }}</strong>
               <small>Get a practical next action for your recorded skill gaps.</small>
             </button>
-            <button type="button" class="ai-welcome-card" data-advisor-prompt="How can I prepare for placement interviews for {{ analysis.role or 'my role' }}?">
-              <span class="eyebrow">PLACEMENT PREP</span>
-              <strong>Prepare for placements</strong>
-              <small>Follow a concise plan for applications and interviews.</small>
+            <button type="button" class="ai-welcome-card" data-advisor-prompt="Build me a realistic 4-week roadmap toward {{ analysis.role or 'my target role' }} based only on my saved skills.">
+              <span class="eyebrow">LEARNING ROADMAP</span>
+              <strong>Plan your next 4 weeks</strong>
+              <small>Step-by-step milestones matched to your current level.</small>
             </button>
             <button type="button" class="ai-welcome-card" data-advisor-prompt="How should I improve my resume for {{ analysis.role or 'my target role' }}?">
               <span class="eyebrow">RESUME REVIEW</span>
@@ -114,12 +132,12 @@
       <button type="button" class="button button-small button-secondary" id="aiRetryButton">Retry</button>
     </div>
 
-    <form class="ai-chat-form" id="aiChatForm" data-chat-endpoint="{{ chat_endpoint or '/api/ai/chat' }}">
+    <form class="ai-chat-form" id="aiChatForm" data-chat-endpoint="{{ chat_endpoint or '/api/ai/chat' }}" data-ai-configured="{{ 'true' if use_live_ai else 'false' }}" data-provider-label="{{ ai_status.provider_label if use_live_ai else 'Rules-based' }}">
       <input type="hidden" id="aiCsrfToken" value="{{ csrf_token() }}">
       <input type="hidden" id="aiSessionId" value="{{ active_session }}">
       <label for="aiChatInput">Ask Career Advisor</label>
       <div class="ai-chat-input-row">
-        <textarea id="aiChatInput" maxlength="2000" rows="2" placeholder="Ask about skills, placements, your resume, or interview preparation…" required></textarea>
+        <textarea id="aiChatInput" maxlength="2000" rows="2" placeholder="Ask about skills, roadmaps, projects, placements, your resume, or interviews…" required></textarea>
         <button class="button button-primary" type="submit">Send &rarr;</button>
       </div>
       <p class="muted" id="aiChatStatus" role="status" style="margin-top:8px;font-size:12.5px;"></p>

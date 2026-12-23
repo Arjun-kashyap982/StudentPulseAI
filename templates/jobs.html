@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Jobs &amp; Internship Tracker — StudentPulse AI{% endblock %}
+{% block breadcrumb %}Jobs &amp; Internships{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow" style="color:var(--violet);">OPPORTUNITY DISCOVERY</span>
+    <h1>Jobs &amp; Internship Tracker</h1>
+    <p>Search real listings from legitimate public APIs (Remotive, Arbeitnow{% if adzuna_configured %}, Adzuna{% endif %}) with mandatory source attribution, and track your real applications and deadlines.</p>
+  </div>
+  <div class="heading-actions">
+    <span class="badge badge-blue">{{ tracked|length }} tracked</span>
+    {% if upcoming_deadlines %}
+    <span class="badge badge-amber">{{ upcoming_deadlines|length }} upcoming deadline{% if upcoming_deadlines|length != 1 %}s{% endif %}</span>
+    {% endif %}
+  </div>
+</section>
+
+<div class="assessment-layout">
+  <div style="display:grid;gap:18px;">
+    <section class="card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">PUBLIC API SEARCH (CACHED · NO FABRICATED LISTINGS)</span>
+          <h2>Discover live opportunities</h2>
+        </div>
+      </div>
+      <form method="get" class="jobs-search-form" style="margin-bottom:14px;">
+        <input type="hidden" name="search" value="1">
+        <label>Role or skill
+          <input name="q" value="{{ query }}" maxlength="80" placeholder="e.g. Python, Developer, Intern">
+        </label>
+        <label>Location
+          <input name="location" value="{{ location }}" maxlength="60" placeholder="India, Remote…">
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;min-height:42px;font-size:13px;white-space:nowrap;">
+          <input type="checkbox" name="remote" value="1" {% if remote_only %}checked{% endif %}> Remote only
+        </label>
+        <button class="button button-primary" type="submit">Search</button>
+      </form>
+
+      {% if discovery %}
+        {% if discovery.sources_used %}
+          <p class="muted" style="font-size:12px;margin-bottom:10px;">
+            Sources: {{ discovery.sources_used|join(', ') }} (attributed links open the original job board).
+          </p>
+        {% endif %}
+        {% for err in discovery.errors %}
+          <p class="ai-warning-inline">{{ err }}</p>
+        {% endfor %}
+        {% if discovery.jobs %}
+          <div style="display:grid;gap:10px;">
+            {% for job in discovery.jobs %}
+            <article class="career-requirement">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+                <div>
+                  <a class="text-link" href="{{ job.apply_url }}" target="_blank" rel="noopener noreferrer"><strong>{{ job.title }}</strong></a>
+                  <span class="muted" style="display:block;font-size:12.5px;">{{ job.company }} · {{ job.location }}{% if job.remote %} · Remote{% endif %}</span>
+                </div>
+                <span class="count-badge">via <a href="{{ job.attribution_url }}" target="_blank" rel="noopener noreferrer">{{ job.source }}</a></span>
+              </div>
+              {% if job.description_excerpt %}<p class="muted" style="font-size:12.5px;margin-top:6px;">{{ job.description_excerpt }}…</p>{% endif %}
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  {% for sk in job.matched_skills %}
+                    <span class="badge badge-emerald">Matches: {{ sk }}</span>
+                  {% endfor %}
+                </div>
+                <form method="post" action="{{ url_for('v2.jobs_track') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="external_id" value="{{ job.external_id }}">
+                  <input type="hidden" name="source" value="{{ job.source }}">
+                  <input type="hidden" name="title" value="{{ job.title }}">
+                  <input type="hidden" name="company" value="{{ job.company }}">
+                  <input type="hidden" name="location" value="{{ job.location }}">
+                  <input type="hidden" name="remote" value="{{ '1' if job.remote else '0' }}">
+                  <input type="hidden" name="apply_url" value="{{ job.apply_url }}">
+                  <input type="hidden" name="matched_skills" value="{{ job.matched_skills|tojson }}">
+                  <input type="hidden" name="status" value="saved">
+                  <button class="button button-small button-secondary" type="submit">Save to tracker +</button>
+                </form>
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted" style="font-size:13px;">No live listings matched your filters right now. You can still track opportunities manually on the right.</p>
+        {% endif %}
+      {% else %}
+        <p class="muted" style="font-size:13px;">Click <strong>Search</strong> above to fetch real listings from Remotive &amp; Arbeitnow{% if adzuna_configured %} &amp; Adzuna{% endif %}. Searches are cached to respect API rate limits.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow">APPLICATION PIPELINE</span>
+          <h2>Tracked opportunities</h2>
+        </div>
+        <span class="count-badge">{{ tracked|length }}</span>
+      </div>
+      {% if tracked %}
+        <div style="display:grid;gap:10px;">
+          {% for app in tracked %}
+          <article class="career-requirement">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+              <div>
+                {% if app.apply_url %}
+                  <a class="text-link" href="{{ app.apply_url }}" target="_blank" rel="noopener noreferrer"><strong>{{ app.title }}</strong></a>
+                {% else %}
+                  <strong>{{ app.title }}</strong>
+                {% endif %}
+                <span class="muted" style="display:block;font-size:12.5px;">{{ app.company or '—' }} · {{ app.location or '—' }} · {{ app.source }}</span>
+              </div>
+              <span class="badge {% if app.status == 'offer' %}badge-emerald{% elif app.status == 'interview' %}badge-blue{% elif app.status == 'rejected' %}badge-rose{% else %}badge-amber{% endif %}">
+                {{ app.status|capitalize }}
+              </span>
+            </div>
+            <form method="post" action="{{ url_for('v2.jobs_update_status', app_id=app.id) }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select name="status" style="width:auto;font-size:12px;">
+                {% for st in statuses %}
+                  <option value="{{ st }}" {% if app.status == st %}selected{% endif %}>{{ st|capitalize }}</option>
+                {% endfor %}
+              </select>
+              <input type="date" name="deadline" value="{{ app.deadline }}" style="width:auto;font-size:12px;">
+              <input name="notes" value="{{ app.notes }}" maxlength="500" placeholder="Short note…" style="flex:1;min-width:140px;font-size:12px;">
+              <button class="button button-small button-secondary" type="submit">Update</button>
+            </form>
+            <form method="post" action="{{ url_for('v2.jobs_delete', app_id=app.id) }}" style="margin-top:6px;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="text-danger" type="submit" style="font-size:11.5px;">Remove</button>
+            </form>
+          </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <strong>No tracked opportunities yet</strong>
+          <p>Save a real listing from search or add one manually using the form on the right.</p>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="card sticky-panel">
+    <span class="eyebrow">MANUAL ENTRY</span>
+    <h2 style="margin:4px 0 12px;">Track an opportunity</h2>
+    <form method="post" action="{{ url_for('v2.jobs_track') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="source" value="manual">
+      <label>Role title<input name="title" maxlength="140" placeholder="e.g. Junior Python Developer" required></label>
+      <label>Company<input name="company" maxlength="120"></label>
+      <label>Location<input name="location" maxlength="100" placeholder="Noida / Remote"></label>
+      <label>Application URL<input name="apply_url" type="url" placeholder="https://..."></label>
+      <label>Status
+        <select name="status">
+          {% for st in statuses %}
+            <option value="{{ st }}">{{ st|capitalize }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Deadline<input name="deadline" type="date" min="{{ today }}"></label>
+      <label>Notes<textarea name="notes" rows="2" maxlength="500"></textarea></label>
+      <button class="button button-primary" type="submit">Add to tracker +</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}
