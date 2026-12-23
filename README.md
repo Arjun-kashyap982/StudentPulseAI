@@ -20,7 +20,7 @@ A Flask career-readiness platform that uses SQLite for local development and sup
 - SQLite and PostgreSQL
 - Jinja templates, HTML, CSS, and JavaScript
 - Chart.js for account-scoped visualizations
-- Optional OpenAI-compatible Chat Completions API
+- Optional Google Gemini API (`google-genai` SDK, default `gemini-helium`) + legacy OpenAI-compatible fallback
 
 **Main outputs:**
 
@@ -28,8 +28,8 @@ A Flask career-readiness platform that uses SQLite for local development and sup
 - Data-backed dashboard, 3-step student onboarding, and actionable milestones
 - Personalized growth plans, learning calendar, and project/certification evidence
 - Assessment history, confidence calibration, and readiness trend charts
-- Rules-based Career Advisor and faculty cohort mentoring showcase
-- Optional AI-powered Mock Interview Studio (6 categories + rules-based practice fallback)
+- Gemini-powered Career Advisor with transparent rules-based fallback and faculty cohort mentoring showcase
+- Gemini-powered Mock Interview Studio (7 categories including Behavioral + rubric scoring + interview performance summary + rules-based practice fallback)
 
 **Repository contents:** complete source code, database initialization and migration logic, HTML/CSS/JavaScript assets, Mermaid and SVG architecture diagrams, documentation, and integration tests. Project report material is available in [docs/architecture.md](docs/architecture.md); ESE objective, evaluation, and integration evidence is in [docs/ese-evidence-and-evaluation.md](docs/ese-evidence-and-evaluation.md), with editable architecture sources in [docs/diagrams/](docs/diagrams/).
 
@@ -55,33 +55,63 @@ To restore the demo profile, sign in as the demo account and choose **Settings �
 .\.venv\Scripts\python.exe -m flask --app app reset-demo
 ```
 
-### Career Advisor and optional provider-backed features
+### Career Advisor, Gemini API setup, and rules-based fallback
 
-Career Advisor is an interactive, rules-based feature that uses the signed-in student's saved career goal, readiness, and skill gaps to offer skill, placement, resume, and interview guidance. It works without an AI provider or `AI_API_KEY`. Messages and replies are stored in the application database per account and conversation; they are not sent to an external AI service.
+StudentPulse AI integrates **Google's official Gemini API** using the supported **`google-genai` Python SDK** (`client.interactions.create`, default model **`gemini-helium`**). API calls happen strictly server-side with `store=False`, explicit timeouts, strict prompt/response limits, `attempts=1` (no automatic cost-multiplying retries), and zero exposure of keys in frontend code, logs, or API responses.
 
-Optional provider-backed features include growth-plan generation, analytics explanations, and Mock Interview Studio (categories: `Technical`, `HR`, `Project-based`, `DSA/Coding`, `Resume-based`, `Situational`, with score out of 10, strengths, weaknesses, improvements, sample answer, follow-up question, and persisted progress tracking). The integration uses the standard **OpenAI-compatible Chat Completions protocol** (`POST {AI_BASE_URL}/chat/completions`), so it works with **OpenAI**, **Google Gemini (OpenAI-compatible endpoint)**, Groq, or any compatible provider.
+**Features powered by Google Gemini (when `GEMINI_API_KEY` is configured):**
 
-To enable those features locally, set the variables in your private `.env` file or PowerShell session before starting Flask:
+- **Career Advisor** (`/career-advisor`): personalized MCA/college career guidance, plain-language skill-gap explanations, practical project ideas, learning roadmaps, and multi-turn conversational context. Never invents achievements, certifications, or skills not present in your saved profile. Falls back automatically to the transparent rules-based advisor when unavailable.
+- **Mock Interview Studio** (`/mock-interview`): tailored question generation across 7 categories (`Technical`, `HR`, `Behavioral`, `Project-based`, `DSA/Coding`, `Resume-based`, `Situational`) and 3 difficulty levels (`Beginner`, `Intermediate`, `Advanced`); rubric evaluation (`relevance`, `correctness`, `clarity`, `completeness`); constructive feedback; improved sample answer framed as *one possible approach*; recommended practice topics; follow-up question; and **final interview performance summary** (`POST /api/ai/mock-interview/summary`). Static rules-based practice mode and deterministic summary remain available as fallbacks.
+- **AI Growth Plan** (`/growth-plan`): personalized task generation including a **weekly & daily plan** focus mode with milestones and priority explanations. Additive only — existing tasks and completion history are never overwritten.
+- **Analytics Insights** (`/analytics`, Dashboard): three grounded observations generated from saved readiness, skill-alignment, assessment, and weekly-task aggregates.
+
+**How to obtain a Gemini API key:**
+
+1. Visit **Google AI Studio** at <https://aistudio.google.com/apikey>.
+2. Sign in with your Google account and click **Create API key**.
+3. Copy the key securely — treat it like a password and never commit it to GitHub.
+
+**Configure locally (`.env`):**
+
+Copy `.env.example` to `.env` (already git-ignored) and set:
+
+```dotenv
+GEMINI_API_KEY=your-real-gemini-api-key
+# Optional overrides:
+# GEMINI_MODEL=gemini-helium
+# GEMINI_TIMEOUT_SECONDS=30
+```
+
+Or in PowerShell for the current session:
 
 ```powershell
-# Option 1: OpenAI (default)
-$env:AI_API_KEY = "your-openai-api-key"
-$env:AI_BASE_URL = "https://api.openai.com/v1"
-$env:AI_MODEL = "gpt-4o-mini"
-
-# Option 2: Google Gemini (OpenAI-compatible endpoint)
-# $env:AI_API_KEY = "your-gemini-api-key"
-# $env:AI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
-# $env:AI_MODEL = "gemini-2.0-flash"
-
+$env:GEMINI_API_KEY = "your-real-gemini-api-key"
 .\.venv\Scripts\python.exe app.py
 ```
 
-For Vercel deployments, add `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL` under **Project Settings → Environment Variables** and redeploy. `AI_TIMEOUT_SECONDS` defaults to `30` (range `1`–`120`). Never put a real key in `.env.example`, source control, logs, or browser code.
+**Configure in Vercel Environment Variables:**
 
-When `AI_API_KEY` is not configured, student-facing pages omit raw environment-variable instructions (technical configuration status lives under **Settings → Optional AI provider status** and in `.env.example`). Mock Interview Studio stays accessible and shows a clearly labelled **Rules-Based Practice Mode (Not AI-Generated)** with static prompts across all 6 categories (`Technical`, `HR`, `Project-based`, `DSA/Coding`, `Resume-based`, `Situational`) and a manual self-review checklist—it never fabricates AI scores or responses.
+1. Open your project in the **Vercel Dashboard → Settings → Environment Variables**.
+2. Add `GEMINI_API_KEY` (mark it sensitive / encrypted) for **Production** (and Preview/Development as desired).
+3. Optionally add `GEMINI_MODEL=gemini-helium` and `GEMINI_TIMEOUT_SECONDS=30`.
+4. **Redeploy** the project so serverless functions pick up the new variable.
 
-Provider prompts treat user-supplied content as untrusted data and request constrained text or JSON; response envelopes and feature-specific outputs are validated before display or persistence. Growth-plan prompts include the selected career goal, readiness, role-skill gaps, assessment/calibration aggregates, and review-due skill names. Analytics explanations send selected-role skill alignment and assessment/task aggregates. Mock-interview prompts send the category, role, selected skill and difficulty, plus the question and answer when evaluating. These provider features exclude account identity, college, profile notes, project descriptions, and skill evidence; an interview answer is sent because it is required for evaluation. Provider timeouts, invalid keys, throttling, outages, and invalid responses produce explicit HTTP errors instead of fabricated output. Readiness scoring, dashboard recommendations, Career Advisor guidance, analytics calculations, interventions, and adaptive tasks are deterministic rules-based features, not LLM output. Chat retention is account-scoped and opt-in cleanup is described below.
+**What happens when Gemini is unavailable (missing key, invalid key, timeout, quota/429, or network error):**
+
+- The app **never crashes**, **never fabricates fake AI output**, and **never leaks API keys**.
+- **Career Advisor** clearly displays a fallback indicator and returns transparent in-app rules-based guidance grounded in your saved career goal and skill gaps.
+- **Mock Interview Studio** keeps the clearly labelled **Rules-Based Practice Mode (Not AI-Generated)** with static prompts, self-review checklist, and deterministic interview summary.
+- **Growth Plan** and **Analytics** keep all deterministic scoring, adaptive rules-based tasks, charts, and Digital Twin diagnostics active.
+- Students see friendly error messages with a Retry option instead of raw environment-variable instructions (admin configuration status lives under **Settings → Optional AI provider status**).
+
+**Quota & cost notes:**
+
+- Google AI Studio offers a free tier with rate and daily quota limits that vary by model and account tier; check your current limits in Google AI Studio.
+- StudentPulse AI sends privacy-minimized context (no student name, email, college, or external URLs), enforces strict prompt/output caps, applies per-IP Flask-Limiter rate limits (`RATE_LIMIT_AI_*`), and disables automatic SDK retries (`attempts=1`) to prevent unexpected quota exhaustion or cost spikes.
+- If `GEMINI_API_KEY` is unset, the app still honors the legacy OpenAI-compatible variables (`AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_TIMEOUT_SECONDS`) for backward compatibility.
+
+Provider prompts treat user-supplied content as untrusted data and request constrained text or JSON (using Gemini structured `response_format` JSON schemas when active); outputs are validated strictly before display or persistence. Chat retention is account-scoped and opt-in cleanup is described below.
 
 ### Student data and retention
 
@@ -112,19 +142,19 @@ No login, registration, or `SEED_DEMO_DATA=1` is required for public exploration
 
 Internal workspace pages follow the approved purple/lavender brand system aligned with the landing page: deep navy sidebar (`#17152D`), soft lavender canvas (`#F2EEFF`), white cards (`#FFFFFF`), crisp lavender borders (`#E7DFFF`), primary purple (`#7656E8`, hover `#6242D5`), dark plum headings (`#292044`), and muted secondary text (`#77718A`), with full dark-mode support and responsive breakpoints across desktop, laptop, tablet, and mobile.
 
-### Rules-Based Features vs. Optional AI-Provider Features
+### Rules-Based Features vs. Gemini AI Features
 
-| Feature | Engine | Requires `AI_API_KEY`? |
+| Feature | Engine | Requires `GEMINI_API_KEY`? |
 | --- | --- | --- |
 | Role readiness scoring (`58%` sample) & Skill Gap Map | Deterministic rules | **No** |
-| Career Advisor (`/career-advisor`, `/demo/career-advisor`) | Deterministic rules | **No** |
 | Analytics charts, Digital Twin, calibration & retention | Deterministic SQL aggregates | **No** |
 | What-If readiness simulator | Client-side calculation | **No** |
 | Adaptive growth plan & interventions | Deterministic rules | **No** |
 | Faculty cohort analytics & mentoring reports | Deterministic SQL aggregates | **No** |
-| AI Analytics Insights synthesis | OpenAI-compatible LLM | **Yes** |
-| AI Growth Plan roadmap generator | OpenAI-compatible LLM | **Yes** |
-| Mock Interview Studio (question & answer evaluation) | OpenAI-compatible LLM | **Yes** |
+| Career Advisor (`/career-advisor`) | Google Gemini (`gemini-helium`) + rules-based fallback | Optional |
+| Mock Interview Studio (questions, rubric eval & summary) | Google Gemini (`gemini-helium`) + static practice fallback | Optional |
+| AI Growth Plan (weekly/daily roadmap generator) | Google Gemini (`gemini-helium`) | Optional |
+| AI Analytics Insights synthesis | Google Gemini (`gemini-helium`) | Optional |
 
 ### Email verification and password recovery
 
@@ -434,3 +464,40 @@ The included WSGI entry point requires a production `SECRET_KEY`, enables secure
 7. Reset demo data from Settings and clarify that all suggestions are rules-based, not external AI output.
 8. Show the weekly learning goal, complete a task, and point out that weekly progress, deadlines, and earned milestones come from saved records.
 9. Open **System Architecture** to explain Flask, SQLite/PostgreSQL storage, deterministic Career Advisor guidance, and the separate optional provider-backed features.
+
+
+---
+
+## StudentPulse AI 2.0 Modules & Setup
+
+### Provider-Independent AI Manager (`studentpulse/ai_providers/`)
+Configure one or more providers server-side and control priority with `AI_PROVIDER_ORDER` (default: `gemini,groq,openrouter,ollama,openai_compatible`). Each provider is tried at most once per request (`attempts=1`).
+
+**Strict cross-provider fallback policy (`AI_ALLOW_CROSS_PROVIDER_FALLBACK=0` by default):**
+- When **disabled** (default `0`), if the primary configured provider (for example Google Gemini) fails, StudentPulse immediately falls back to transparent local rules-based guidance and **never** forwards prompts to Groq, OpenRouter, Ollama, or any other provider.
+- Set `AI_ALLOW_CROSS_PROVIDER_FALLBACK=1` only if you explicitly opt in to cross-provider failover. Even when enabled, unconfigured providers are always skipped, each configured provider is tried once, and if all fail the app falls back to local rules.
+
+- **Google Gemini** (`GEMINI_API_KEY`, default model `gemini-helium`, official `google-genai` SDK with `store=False`).
+- **Groq** (`GROQ_API_KEY`, OpenAI-compatible; check current org-level limits in Groq Console).
+- **OpenRouter** (`OPENROUTER_API_KEY` + `OPENROUTER_MODEL`; note underlying free-endpoint data/retention policies vary — enable training opt-out in OpenRouter privacy settings).
+- **Ollama (local)** (`OLLAMA_ENABLED=1`, `OLLAMA_BASE_URL=http://127.0.0.1:11434/v1`, `OLLAMA_MODEL=...` — local dev/demo only; not reachable from Vercel serverless).
+- **Health & Usage Telemetry:** `GET /api/ai/providers/health` returns non-secret provider readiness and 30-day aggregate token/call counts (`ai_usage_logs`, zero prompts or responses stored).
+- **Per-User Rate Limiting:** AI endpoints key limits by authenticated user ID (falling back to IP for anonymous requests) to prevent campus Wi-Fi NAT collisions.
+
+### New Student Modules
+- **Role Comparison** (`GET /career/compare`, `/career`): side-by-side comparison of any two pathways against saved skills.
+- **Resume Builder, ATS-Style Checklist & JD Matcher** (`/resume-builder`, `/api/resume/analyze`, `/api/resume/match-jd`): print/PDF-ready resume draft, deterministic ATS-style heuristic score (**not** an employer ATS result), JD keyword overlap + optional AI tailoring tips, and gap-mapped coding practice tracks.
+- **GitHub Portfolio Analyzer** (`/github-portfolio`, `/auth/github`): official GitHub REST API public scan (60 req/hr, cached 30 min) or optional OAuth (`read:user`, 5,000 req/hr, Fernet-encrypted token at rest). Never asks for passwords.
+- **Smart Learning Hub** (`/learning`): curated official free courses ordered by skill gaps + optional YouTube Data API v3 search (`YOUTUBE_API_KEY`, cached 24h to preserve the 100 `search.list`/day quota) + self-marked progress strictly separated from external recommendations.
+- **Jobs & Internship Tracker** (`/jobs`): real listings from Remotive (attributed, cached 30m), Arbeitnow (attributed, cached 30m), and optional Adzuna (`ADZUNA_APP_ID` / `ADZUNA_APP_KEY`). Never fabricates listings or salaries.
+
+### Placement Officer Role & CLI Provisioning
+Public registration cannot create `placement_officer` accounts. Provision and scope officers from a trusted console:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app create-placement-officer
+.\.venv\Scripts\python.exe -m flask --app app grant-batch-access --officer-email officer@example.edu --department MCA --graduation-year 2027
+.\.venv\Scripts\python.exe -m flask --app app revoke-batch-access --officer-email officer@example.edu --department MCA --graduation-year 2027
+```
+
+Placement officers access `/placement` and `/placement/export.csv` scoped strictly to their authorized `(department, graduation_year)` grants.

@@ -3,3 +3,4 @@ Flask-Limiter[redis]>=3.8,<5.0
 Flask-WTF>=1.2,<2.0
 python-dotenv>=1.0,<2.0
 psycopg[binary]>=3.2,<4.0
+google-genai>=3.8.0,<4.0

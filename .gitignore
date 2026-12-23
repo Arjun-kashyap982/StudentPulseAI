@@ -18,3 +18,4 @@ backups/
 # Local project snapshots can contain .env files, databases, and virtualenvs.
 /docs.zip
 /zip.zip
+/*.zip

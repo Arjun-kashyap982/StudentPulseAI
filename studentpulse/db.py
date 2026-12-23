@@ -261,6 +261,108 @@ def _init_postgres_db(db):
             created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS ai_usage_logs (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+            provider TEXT NOT NULL,
+            model TEXT NOT NULL DEFAULT '',
+            feature TEXT NOT NULL DEFAULT 'general',
+            input_chars INTEGER NOT NULL DEFAULT 0,
+            output_chars INTEGER NOT NULL DEFAULT 0,
+            total_tokens INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'ok',
+            error_code TEXT NOT NULL DEFAULT '',
+            latency_ms INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS resumes (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL DEFAULT 'Primary Resume',
+            target_role TEXT NOT NULL DEFAULT '',
+            summary TEXT NOT NULL DEFAULT '',
+            education_text TEXT NOT NULL DEFAULT '',
+            skills_text TEXT NOT NULL DEFAULT '',
+            experience_text TEXT NOT NULL DEFAULT '',
+            projects_text TEXT NOT NULL DEFAULT '',
+            certifications_text TEXT NOT NULL DEFAULT '',
+            links_text TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS github_connections (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+            github_username TEXT NOT NULL DEFAULT '',
+            encrypted_token TEXT NOT NULL DEFAULT '',
+            profile_json TEXT NOT NULL DEFAULT '{}',
+            repos_json TEXT NOT NULL DEFAULT '[]',
+            summary_json TEXT NOT NULL DEFAULT '{}',
+            last_synced_at TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS learning_progress (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            resource_key TEXT NOT NULL,
+            title TEXT NOT NULL,
+            provider TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            skill_name TEXT NOT NULL DEFAULT '',
+            resource_type TEXT NOT NULL DEFAULT 'course',
+            status TEXT NOT NULL DEFAULT 'saved' CHECK(status IN ('saved', 'in_progress', 'completed')),
+            source TEXT NOT NULL DEFAULT 'curated',
+            updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text),
+            UNIQUE(user_id, resource_key)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS api_cache (
+            cache_key TEXT PRIMARY KEY,
+            payload_json TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT '',
+            expires_at TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS job_applications (
+            id BIGSERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            external_id TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'manual',
+            title TEXT NOT NULL,
+            company TEXT NOT NULL DEFAULT '',
+            location TEXT NOT NULL DEFAULT '',
+            remote_flag INTEGER NOT NULL DEFAULT 0 CHECK(remote_flag IN (0, 1)),
+            apply_url TEXT NOT NULL DEFAULT '',
+            matched_skills_json TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL DEFAULT 'saved' CHECK(status IN ('saved', 'applied', 'interview', 'offer', 'rejected')),
+            deadline TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text),
+            updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS placement_batch_access (
+            officer_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            department TEXT NOT NULL DEFAULT '*',
+            graduation_year TEXT NOT NULL DEFAULT '*',
+            created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text),
+            PRIMARY KEY (officer_id, department, graduation_year)
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_ai_usage_user_date ON ai_usage_logs(user_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_resumes_user ON resumes(user_id, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_learning_progress_user ON learning_progress(user_id, status)",
+        "CREATE INDEX IF NOT EXISTS idx_job_applications_user ON job_applications(user_id, status, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_placement_batch_officer ON placement_batch_access(officer_id)",
         "CREATE INDEX IF NOT EXISTS idx_skill_history_user_date ON skill_history(user_id, recorded_at, skill_id)",
         "CREATE INDEX IF NOT EXISTS idx_assessments_user_date ON assessments(user_id, taken_on, id)",
         "CREATE INDEX IF NOT EXISTS idx_ai_messages_user_session ON ai_messages(user_id, session_id, id)",
@@ -484,6 +586,99 @@ def init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_mock_interviews_user
             ON mock_interviews(user_id, id DESC);
+        CREATE TABLE IF NOT EXISTS ai_usage_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            provider TEXT NOT NULL,
+            model TEXT NOT NULL DEFAULT '',
+            feature TEXT NOT NULL DEFAULT 'general',
+            input_chars INTEGER NOT NULL DEFAULT 0,
+            output_chars INTEGER NOT NULL DEFAULT 0,
+            total_tokens INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'ok',
+            error_code TEXT NOT NULL DEFAULT '',
+            latency_ms INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_ai_usage_user_date
+            ON ai_usage_logs(user_id, created_at DESC);
+        CREATE TABLE IF NOT EXISTS resumes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL DEFAULT 'Primary Resume',
+            target_role TEXT NOT NULL DEFAULT '',
+            summary TEXT NOT NULL DEFAULT '',
+            education_text TEXT NOT NULL DEFAULT '',
+            skills_text TEXT NOT NULL DEFAULT '',
+            experience_text TEXT NOT NULL DEFAULT '',
+            projects_text TEXT NOT NULL DEFAULT '',
+            certifications_text TEXT NOT NULL DEFAULT '',
+            links_text TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_resumes_user
+            ON resumes(user_id, id DESC);
+        CREATE TABLE IF NOT EXISTS github_connections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+            github_username TEXT NOT NULL DEFAULT '',
+            encrypted_token TEXT NOT NULL DEFAULT '',
+            profile_json TEXT NOT NULL DEFAULT '{}',
+            repos_json TEXT NOT NULL DEFAULT '[]',
+            summary_json TEXT NOT NULL DEFAULT '{}',
+            last_synced_at TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS learning_progress (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            resource_key TEXT NOT NULL,
+            title TEXT NOT NULL,
+            provider TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            skill_name TEXT NOT NULL DEFAULT '',
+            resource_type TEXT NOT NULL DEFAULT 'course',
+            status TEXT NOT NULL DEFAULT 'saved' CHECK(status IN ('saved', 'in_progress', 'completed')),
+            source TEXT NOT NULL DEFAULT 'curated',
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, resource_key)
+        );
+        CREATE INDEX IF NOT EXISTS idx_learning_progress_user
+            ON learning_progress(user_id, status);
+        CREATE TABLE IF NOT EXISTS api_cache (
+            cache_key TEXT PRIMARY KEY,
+            payload_json TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT '',
+            expires_at TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS job_applications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            external_id TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'manual',
+            title TEXT NOT NULL,
+            company TEXT NOT NULL DEFAULT '',
+            location TEXT NOT NULL DEFAULT '',
+            remote_flag INTEGER NOT NULL DEFAULT 0 CHECK(remote_flag IN (0, 1)),
+            apply_url TEXT NOT NULL DEFAULT '',
+            matched_skills_json TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL DEFAULT 'saved' CHECK(status IN ('saved', 'applied', 'interview', 'offer', 'rejected')),
+            deadline TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_job_applications_user
+            ON job_applications(user_id, status, id DESC);
+        CREATE TABLE IF NOT EXISTS placement_batch_access (
+            officer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            department TEXT NOT NULL DEFAULT '*',
+            graduation_year TEXT NOT NULL DEFAULT '*',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (officer_id, department, graduation_year)
+        );
+        CREATE INDEX IF NOT EXISTS idx_placement_batch_officer
+            ON placement_batch_access(officer_id);
         """
     )
     user_columns = {row["name"] for row in db.execute("PRAGMA table_info(users)").fetchall()}

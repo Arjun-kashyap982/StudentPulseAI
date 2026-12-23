@@ -660,7 +660,7 @@ def demo_growth_plan():
 @guest.get("/demo/analytics")
 def demo_analytics():
     period = request.args.get("period", "12w")
-    if period not in {"4w", "12w", "all"}:
+    if period not in {"30d", "12w", "90d", "6m", "12m"}:
         period = "12w"
     with _guest_db_context():
         return render_template(
@@ -684,6 +684,8 @@ def demo_career_advisor():
             sessions=[],
             history=[],
             chat_endpoint=url_for("guest.demo_advisor_chat"),
+            ai_status={"configured": False, "provider": "rules_based", "provider_label": "Not configured", "model": ""},
+            ai_configured=False,
             **_guest_ctx("student"),
         )
 
@@ -705,7 +707,15 @@ def demo_advisor_chat():
         return jsonify(error="Enter a career question (1 to 2000 characters)."), 400
     with _guest_db_context():
         answer = career_advisor_response(GUEST_STUDENT_ID, question)
-    return jsonify(answer=answer, session_id="guest-demo", read_only=True)
+    return jsonify(
+        answer=answer,
+        session_id="guest-demo",
+        read_only=True,
+        source="rules_based",
+        provider_label="Rules-based (Guest Demo)",
+        model="",
+        fallback=False,
+    )
 
 
 @guest.get("/demo/mock-interview")
@@ -716,10 +726,10 @@ def demo_mock_interview():
             "mock_interview.html",
             analysis=analysis,
             skill_options=_guest_skill_options(db, GUEST_STUDENT_ID),
-            interview_categories=("Technical", "HR", "Project-based", "DSA/Coding", "Resume-based", "Situational"),
+            interview_categories=("Technical", "HR", "Behavioral", "Project-based", "DSA/Coding", "Resume-based", "Situational"),
             sessions=[],
             progress_stats={"total": 0, "scored_count": 0, "avg_score": None, "best_score": None},
-            ai_status={"configured": False, "provider_label": "Not configured", "model": ""},
+            ai_status={"configured": False, "provider": "rules_based", "provider_label": "Not configured", "model": ""},
             ai_configured=False,
             **_guest_ctx("student"),
         )

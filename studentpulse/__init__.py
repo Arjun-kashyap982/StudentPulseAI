@@ -16,6 +16,7 @@ from .db import close_db, get_db, init_db, purge_expired_ai_messages, seed_demo
 from .extensions import limiter
 from .guest_demo import guest
 from .routes import main
+from .v2_routes import v2
 
 
 def create_app(test_config=None):
@@ -83,6 +84,16 @@ def create_app(test_config=None):
         raise RuntimeError("AI_TIMEOUT_SECONDS must be an integer between 1 and 120.") from exc
     if not 1 <= ai_timeout_seconds <= 120:
         raise RuntimeError("AI_TIMEOUT_SECONDS must be an integer between 1 and 120.")
+    raw_gemini_timeout = os.environ.get("GEMINI_TIMEOUT_SECONDS", "").strip()
+    if raw_gemini_timeout:
+        try:
+            gemini_timeout_seconds = int(raw_gemini_timeout)
+        except ValueError as exc:
+            raise RuntimeError("GEMINI_TIMEOUT_SECONDS must be an integer between 1 and 120.") from exc
+        if not 1 <= gemini_timeout_seconds <= 120:
+            raise RuntimeError("GEMINI_TIMEOUT_SECONDS must be an integer between 1 and 120.")
+    else:
+        gemini_timeout_seconds = ai_timeout_seconds
 
     app = Flask(
         __name__,
@@ -106,6 +117,27 @@ def create_app(test_config=None):
         DATABASE_URL=database_url,
         DATABASE=database_url or os.environ.get("DATABASE_PATH", default_database),
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+        GEMINI_API_KEY=os.environ.get("GEMINI_API_KEY", ""),
+        GEMINI_MODEL=os.environ.get("GEMINI_MODEL", "gemini-helium").strip() or "gemini-helium",
+        GEMINI_TIMEOUT_SECONDS=gemini_timeout_seconds,
+        GROQ_API_KEY=os.environ.get("GROQ_API_KEY", ""),
+        GROQ_MODEL=os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile").strip(),
+        GROQ_BASE_URL=os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip(),
+        OPENROUTER_API_KEY=os.environ.get("OPENROUTER_API_KEY", ""),
+        OPENROUTER_MODEL=os.environ.get("OPENROUTER_MODEL", "").strip(),
+        OPENROUTER_BASE_URL=os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip(),
+        OLLAMA_BASE_URL=os.environ.get("OLLAMA_BASE_URL", "").strip(),
+        OLLAMA_MODEL=os.environ.get("OLLAMA_MODEL", "").strip(),
+        OLLAMA_ENABLED=os.environ.get("OLLAMA_ENABLED", "0").strip().lower() in {"1", "true", "yes"},
+        AI_PROVIDER_ORDER=os.environ.get("AI_PROVIDER_ORDER", "gemini,groq,openrouter,ollama,openai_compatible").strip(),
+        AI_ALLOW_CROSS_PROVIDER_FALLBACK=os.environ.get("AI_ALLOW_CROSS_PROVIDER_FALLBACK", "0").strip().lower() in {"1", "true", "yes"},
+        GITHUB_CLIENT_ID=os.environ.get("GITHUB_CLIENT_ID", "").strip(),
+        GITHUB_CLIENT_SECRET=os.environ.get("GITHUB_CLIENT_SECRET", "").strip(),
+        GITHUB_TOKEN_ENCRYPTION_KEY=os.environ.get("GITHUB_TOKEN_ENCRYPTION_KEY", "").strip(),
+        YOUTUBE_API_KEY=os.environ.get("YOUTUBE_API_KEY", "").strip(),
+        ADZUNA_APP_ID=os.environ.get("ADZUNA_APP_ID", "").strip(),
+        ADZUNA_APP_KEY=os.environ.get("ADZUNA_APP_KEY", "").strip(),
+        ADZUNA_COUNTRY=os.environ.get("ADZUNA_COUNTRY", "in").strip().lower(),
         AI_API_KEY=os.environ.get("AI_API_KEY", ""),
         AI_BASE_URL=os.environ.get("AI_BASE_URL", "https://api.openai.com/v1"),
         AI_MODEL=os.environ.get("AI_MODEL", "gpt-4o-mini"),
@@ -167,6 +199,7 @@ def create_app(test_config=None):
     CSRFProtect(app)
     app.register_blueprint(main)
     app.register_blueprint(guest)
+    app.register_blueprint(v2)
     app.teardown_appcontext(close_db)
 
     @app.after_request
@@ -352,5 +385,78 @@ def create_app(test_config=None):
             return
         deleted = purge_expired_ai_messages(retention_days)
         click.echo(f"Deleted {deleted} expired Career Advisor conversation message(s).")
+
+    @app.cli.command("create-placement-officer")
+    def create_placement_officer_command():
+        """Create a placement officer account using an interactive password prompt."""
+        name = click.prompt("Officer name").strip()
+        email = click.prompt("Officer email").strip().lower()
+        password = click.prompt("Password", hide_input=True, confirmation_prompt=True)
+        if not name or len(name) > 80:
+            raise click.ClickException("Name must contain 1 to 80 characters.")
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 254:
+            raise click.ClickException("Enter a valid email address.")
+        if len(password) < 12:
+            raise click.ClickException("Placement officer passwords must contain at least 12 characters.")
+        db = get_db()
+        if db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone():
+            raise click.ClickException("An account with that email already exists.")
+        cursor = db.execute(
+            "INSERT INTO users(name, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'placement_officer', 1)",
+            (name, email, generate_password_hash(password)),
+        )
+        db.execute("INSERT INTO profiles(user_id) VALUES (?)", (cursor.lastrowid,))
+        db.commit()
+        click.echo(f"Placement officer account created for {email}.")
+
+    @app.cli.command("grant-batch-access")
+    @click.option("--officer-email", required=True)
+    @click.option("--department", required=True, help="Exact degree/department name (no blanks or wildcards).")
+    @click.option("--graduation-year", required=True, help="Exact graduation year/label (no blanks or wildcards).")
+    def grant_batch_access_command(officer_email, department, graduation_year):
+        """Authorize a placement officer to view a specific exact batch."""
+        db = get_db()
+        officer = db.execute(
+            "SELECT id FROM users WHERE email=? AND role='placement_officer'",
+            (officer_email.strip().lower(),),
+        ).fetchone()
+        if not officer:
+            raise click.ClickException("No placement officer account exists with that email.")
+        dept = " ".join((department or "").split())[:100]
+        grad = " ".join((graduation_year or "").split())[:60]
+        if not dept or not grad or "*" in dept or "*" in grad:
+            raise click.ClickException(
+                "Department and graduation year must be non-empty exact values without wildcards ('*')."
+            )
+        db.execute(
+            "INSERT OR IGNORE INTO placement_batch_access(officer_id, department, graduation_year) VALUES (?, ?, ?)",
+            (officer["id"], dept, grad),
+        )
+        db.commit()
+        click.echo(f"Granted batch access ({dept}, {grad}) to {officer_email}.")
+
+    @app.cli.command("revoke-batch-access")
+    @click.option("--officer-email", required=True)
+    @click.option("--department", required=True)
+    @click.option("--graduation-year", required=True)
+    def revoke_batch_access_command(officer_email, department, graduation_year):
+        """Revoke batch access from a placement officer."""
+        db = get_db()
+        officer = db.execute(
+            "SELECT id FROM users WHERE email=? AND role='placement_officer'",
+            (officer_email.strip().lower(),),
+        ).fetchone()
+        if not officer:
+            raise click.ClickException("No placement officer account exists with that email.")
+        dept = " ".join((department or "").split())
+        grad = " ".join((graduation_year or "").split())
+        if not dept or not grad:
+            raise click.ClickException("Provide non-empty department and graduation year values.")
+        db.execute(
+            "DELETE FROM placement_batch_access WHERE officer_id=? AND department=? AND graduation_year=?",
+            (officer["id"], dept, grad),
+        )
+        db.commit()
+        click.echo(f"Revoked batch access from {officer_email}.")
 
     return app

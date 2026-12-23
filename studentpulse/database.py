@@ -119,6 +119,11 @@ class PostgreSQLConnection:
                 "ai_messages",
                 "faculty_feedback",
                 "mock_interviews",
+                "ai_usage_logs",
+                "resumes",
+                "github_connections",
+                "learning_progress",
+                "job_applications",
             }:
                 rewritten = rewritten.rstrip() + " RETURNING id"
 

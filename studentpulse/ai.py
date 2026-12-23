@@ -1,166 +1,192 @@
 import json
-from urllib.parse import urlsplit
+import re
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from flask import current_app
 
 
-class AIServiceError(Exception):
-    status_code = 502
+from .ai_providers.base import (
+    AIConfigurationError,
+    AIProviderRateLimitError,
+    AIProviderTimeoutError,
+    AIProviderUnavailableError,
+    AIServiceError,
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    MAX_OUTPUT_TOKENS_LIMIT,
+    MAX_PROMPT_CHARS,
+    MAX_PROVIDER_CONTENT_CHARS,
+    MAX_PROVIDER_RESPONSE_BYTES,
+    parse_retry_after as _parse_retry_after,
+    sanitize_prompt_text,
+    valid_secret as _valid_secret,
+)
+from .ai_providers.gemini import (
+    DEFAULT_GEMINI_MODEL,
+    _build_prompt as _extract_gemini_messages,
+    _classify_error as _classify_gemini_error,
+    _extract_status_and_headers as _extract_gemini_status_and_headers,
+    call_gemini,
+)
 
-    def __init__(self, message, retry_after=None):
-        super().__init__(message)
-        self.retry_after = retry_after
-
-
-class AIConfigurationError(AIServiceError):
-    status_code = 503
-
-
-class AIProviderRateLimitError(AIServiceError):
-    status_code = 503
-
-
-class AIProviderTimeoutError(AIServiceError):
-    status_code = 504
-
-
-class AIProviderUnavailableError(AIServiceError):
-    status_code = 503
-
-
-MAX_PROVIDER_RESPONSE_BYTES = 1_000_000
-MAX_PROVIDER_CONTENT_CHARS = 20_000
-
-
-def request_completion(messages):
-    api_key = current_app.config.get("AI_API_KEY", "")
-    if (
-        not isinstance(api_key, str)
-        or not api_key.strip()
-        or any(char in api_key for char in "\r\n")
-    ):
-        raise AIConfigurationError(
-            "AI is not configured. Set AI_API_KEY on the server to enable AI features."
-        )
-
-    base_url = current_app.config.get("AI_BASE_URL", "")
-    model = current_app.config.get("AI_MODEL", "")
-    timeout = current_app.config.get("AI_TIMEOUT_SECONDS", 30)
-    try:
-        parsed_base_url = urlsplit(base_url) if isinstance(base_url, str) else None
-        has_url_credentials = bool(
-            parsed_base_url and (parsed_base_url.username or parsed_base_url.password)
-        )
-    except ValueError:
-        parsed_base_url = None
-        has_url_credentials = False
-    if (
-        parsed_base_url is None
-        or parsed_base_url.scheme not in {"http", "https"}
-        or not parsed_base_url.netloc
-        or has_url_credentials
-        or any(char in base_url for char in "\r\n")
-        or parsed_base_url.query
-        or parsed_base_url.fragment
-        or not isinstance(model, str)
-        or not model.strip()
-        or not isinstance(timeout, int)
-        or isinstance(timeout, bool)
-        or not 1 <= timeout <= 120
-    ):
-        raise AIConfigurationError(
-            "AI provider settings are incomplete or invalid. Check the server configuration."
-        )
-
-    endpoint = f"{base_url.rstrip('/')}/chat/completions"
-    payload = {
-        "model": model.strip(),
-        "messages": messages,
-        "temperature": 0.4,
-        "max_tokens": 1200,
-    }
-    try:
-        request = Request(
-            endpoint,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Authorization": f"Bearer {api_key.strip()}",
-                "Content-Type": "application/json",
+# Structured JSON schemas compatible with Gemini Interactions API `response_format`.
+# Avoid minLength/maxLength/minProperties/maxProperties since Gemini ignores those;
+# all length and semantic constraints are strictly validated in Python parsers below.
+GROWTH_PLAN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "tasks": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 5,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "description": {"type": "string"},
+                    "skill_name": {"type": "string"},
+                    "priority": {"type": "string", "enum": ["High", "Medium", "Low"]},
+                    "estimated_minutes": {"type": "integer"},
+                    "week": {"type": "string"},
+                    "day_hint": {"type": "string"},
+                    "milestone": {"type": "string"},
+                    "rationale": {"type": "string"},
+                },
+                "required": [
+                    "title",
+                    "description",
+                    "skill_name",
+                    "priority",
+                    "estimated_minutes",
+                ],
             },
-            method="POST",
-        )
-    except (TypeError, ValueError) as exc:
-        raise AIConfigurationError(
-            "AI provider settings are incomplete or invalid. Check the server configuration."
-        ) from exc
+        }
+    },
+    "required": ["tasks"],
+}
 
-    try:
-        with urlopen(request, timeout=timeout) as response:
-            response_body = response.read(MAX_PROVIDER_RESPONSE_BYTES + 1)
-    except HTTPError as exc:
-        current_app.logger.warning("AI provider returned HTTP %s.", exc.code)
-        if exc.code == 429:
-            retry_after = None
-            raw_retry_after = exc.headers.get("Retry-After") if exc.headers else None
-            if isinstance(raw_retry_after, str) and raw_retry_after.isdigit():
-                retry_after = min(int(raw_retry_after), 3600)
-            raise AIProviderRateLimitError(
-                "The AI provider is temporarily rate-limiting requests. Please retry shortly.",
-                retry_after=retry_after,
-            ) from exc
-        if exc.code in {401, 403}:
-            raise AIConfigurationError(
-                "AI provider authentication failed. Check the server configuration."
-            ) from exc
-        if exc.code >= 500:
-            raise AIProviderUnavailableError(
-                "The AI provider is temporarily unavailable. Please try again shortly."
-            ) from exc
-        raise AIServiceError("The AI provider could not complete the request. Please try again.") from exc
-    except TimeoutError as exc:
-        current_app.logger.warning("AI provider request timed out.")
-        raise AIProviderTimeoutError(
-            "The AI provider took too long to respond. Please try again."
-        ) from exc
-    except URLError as exc:
-        if isinstance(exc.reason, TimeoutError):
-            current_app.logger.warning("AI provider request timed out.")
-            raise AIProviderTimeoutError(
-                "The AI provider took too long to respond. Please try again."
-            ) from exc
-        current_app.logger.warning("AI provider request failed.")
-        raise AIServiceError("The AI service could not be reached. Please try again.") from exc
-    except OSError as exc:
-        current_app.logger.warning("AI provider request failed.")
-        raise AIServiceError("The AI service could not be reached. Please try again.") from exc
+ANALYTICS_INSIGHTS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "insights": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {"type": "string"},
+        }
+    },
+    "required": ["insights"],
+}
 
-    if (
-        not isinstance(response_body, (bytes, bytearray))
-        or len(response_body) > MAX_PROVIDER_RESPONSE_BYTES
-    ):
-        current_app.logger.error("AI provider response exceeded the size limit.")
-        raise AIServiceError("The AI provider returned an invalid response. Please try again.")
+INTERVIEW_EVALUATION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "score": {"type": "integer"},
+        "rubric": {
+            "type": "object",
+            "properties": {
+                "relevance": {"type": "integer"},
+                "correctness": {"type": "integer"},
+                "clarity": {"type": "integer"},
+                "completeness": {"type": "integer"},
+            },
+            "required": ["relevance", "correctness", "clarity", "completeness"],
+        },
+        "strengths": {"type": "string"},
+        "weaknesses": {"type": "string"},
+        "improvements": {"type": "string"},
+        "feedback": {"type": "string"},
+        "sample_answer": {"type": "string"},
+        "follow_up_question": {"type": "string"},
+        "topics_to_practice": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+    },
+    "required": ["score", "strengths", "weaknesses", "improvements", "feedback"],
+}
 
-    try:
-        result = json.loads(response_body.decode("utf-8"))
-        choice = result["choices"][0]
-        content = choice["message"]["content"]
-        finish_reason = choice.get("finish_reason")
-    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError, TypeError, AttributeError) as exc:
-        current_app.logger.error("AI provider returned an invalid response.")
-        raise AIServiceError("The AI provider returned an invalid response. Please try again.") from exc
+INTERVIEW_SUMMARY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "overall_readiness": {"type": "string"},
+        "summary": {"type": "string"},
+        "strengths": {"type": "string"},
+        "weak_areas": {"type": "string"},
+        "recommended_topics": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "next_step": {"type": "string"},
+    },
+    "required": [
+        "overall_readiness",
+        "summary",
+        "strengths",
+        "weak_areas",
+        "recommended_topics",
+        "next_step",
+    ],
+}
 
-    if (
-        not isinstance(content, str)
-        or not content.strip()
-        or len(content) > MAX_PROVIDER_CONTENT_CHARS
-        or finish_reason not in (None, "stop", "end_turn")
-    ):
-        current_app.logger.error("AI provider returned incomplete or invalid content.")
-        raise AIServiceError("The AI provider returned an incomplete or invalid response. Please try again.")
-    return content.strip()
+
+def active_ai_provider():
+    """Return active provider name ('gemini', 'groq', 'openrouter', 'ollama', 'openai_compatible') or None."""
+    from .ai_providers import active_provider_name
+
+    return active_provider_name()
+
+
+def has_active_ai_provider():
+    return active_ai_provider() is not None
+
+
+def request_gemini_completion(
+    messages,
+    *,
+    response_schema=None,
+    max_output_tokens=DEFAULT_MAX_OUTPUT_TOKENS,
+):
+    """Compatibility wrapper delegating directly to ai_providers.gemini.call_gemini."""
+    return call_gemini(
+        messages,
+        response_schema=response_schema,
+        max_output_tokens=max_output_tokens,
+    ).text
+
+
+def request_completion(
+    messages,
+    *,
+    response_schema=None,
+    max_output_tokens=DEFAULT_MAX_OUTPUT_TOKENS,
+    feature="general",
+):
+    """Send a completion request across configured providers (Gemini → Groq → OpenRouter → Ollama → legacy)."""
+    from .ai_providers import complete_with_fallback
+
+    provider = active_ai_provider()
+    if provider == "gemini":
+        return complete_with_fallback(
+            messages,
+            feature=feature,
+            response_schema=response_schema,
+            max_output_tokens=max_output_tokens,
+            urlopen_fn=urlopen,
+        ).text
+    if provider in {"groq", "openrouter", "ollama", "openai_compatible"}:
+        return complete_with_fallback(
+            messages,
+            feature=feature,
+            response_schema=None,
+            max_output_tokens=max_output_tokens,
+            urlopen_fn=urlopen,
+        ).text
+    raise AIConfigurationError(
+        "AI is not configured. Set GEMINI_API_KEY (or GROQ_API_KEY / OPENROUTER_API_KEY / OLLAMA_BASE_URL / AI_API_KEY) on the server to enable AI features.",
+        error_code="missing_key",
+    )
 
 
 def validate_generated_text(content, label, max_length, min_length=1):
@@ -184,6 +210,17 @@ def _strip_json_fence(content):
         if len(lines) >= 3 and lines[-1].strip().startswith("```"):
             cleaned = "\n".join(lines[1:-1]).strip()
     return cleaned
+
+
+def _clean_optional_text(value, max_length):
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise TypeError("Expected text field.")
+    text = value.strip()
+    if len(text) > max_length or any(ord(ch) < 32 and ch not in "\t\r\n" for ch in text):
+        text = text[:max_length].strip()
+    return text
 
 
 def parse_growth_tasks(content, allowed_skills):
@@ -231,6 +268,14 @@ def parse_growth_tasks(content, allowed_skills):
             raise AIServiceError("The AI generated a duplicate growth-plan task. Please try again.")
         seen_titles.add(normalized_title)
 
+        try:
+            week = _clean_optional_text(task.get("week"), 40)
+            day_hint = _clean_optional_text(task.get("day_hint"), 40)
+            milestone = _clean_optional_text(task.get("milestone"), 180)
+            rationale = _clean_optional_text(task.get("rationale"), 240)
+        except TypeError as exc:
+            raise AIServiceError("The AI generated an invalid growth plan. Please try again.") from exc
+
         validated.append(
             {
                 "title": title.strip(),
@@ -238,6 +283,10 @@ def parse_growth_tasks(content, allowed_skills):
                 "skill_name": skills_by_casefold[skill_name.strip().casefold()],
                 "priority": priority,
                 "estimated_minutes": minutes,
+                "week": week,
+                "day_hint": day_hint,
+                "milestone": milestone,
+                "rationale": rationale,
             }
         )
     return validated
@@ -267,34 +316,28 @@ def parse_analytics_insights(content):
 
 
 def ai_provider_status():
-    """Return safe, non-secret status metadata for the configured AI provider."""
-    api_key = current_app.config.get("AI_API_KEY", "")
-    configured = (
-        isinstance(api_key, str)
-        and bool(api_key.strip())
-        and not any(ch in api_key for ch in "\r\n")
-    )
-    base_url = str(current_app.config.get("AI_BASE_URL", "") or "").strip()
-    model = str(current_app.config.get("AI_MODEL", "") or "").strip()
-    host = ""
-    try:
-        host = (urlsplit(base_url).hostname or "").lower()
-    except ValueError:
-        host = ""
-    if "generativelanguage.googleapis.com" in host:
-        provider_label = "Google Gemini (OpenAI-compatible)"
-    elif "api.openai.com" in host:
-        provider_label = "OpenAI"
-    elif "api.groq.com" in host:
-        provider_label = "Groq"
-    elif host:
-        provider_label = f"OpenAI-compatible ({host})"
-    else:
-        provider_label = "Unconfigured"
+    """Return safe, non-secret status metadata for the active AI provider."""
+    from .ai_providers import get_provider_statuses, is_cross_provider_fallback_enabled
+
+    statuses = get_provider_statuses()
+    cross_fallback = is_cross_provider_fallback_enabled()
+    active = next((s for s in statuses if s["configured"]), None)
+    if active:
+        return {
+            "configured": True,
+            "provider": active["name"],
+            "provider_label": active["provider_label"],
+            "model": active["model"],
+            "cross_provider_fallback_enabled": cross_fallback,
+            "providers": statuses,
+        }
     return {
-        "configured": configured,
-        "provider_label": provider_label if configured else "Not configured",
-        "model": model if configured else "",
+        "configured": False,
+        "provider": "rules_based",
+        "provider_label": "Not configured",
+        "model": "",
+        "cross_provider_fallback_enabled": cross_fallback,
+        "providers": statuses,
     }
 
 
@@ -333,13 +376,142 @@ def parse_interview_evaluation(content):
     ):
         raise AIServiceError("The AI returned an invalid interview evaluation. Please try again.")
 
+    rubric = None
+    raw_rubric = result.get("rubric")
+    if isinstance(raw_rubric, dict):
+        parsed_rubric = {}
+        valid_rubric = True
+        for dimension in ("relevance", "correctness", "clarity", "completeness"):
+            val = raw_rubric.get(dimension)
+            if isinstance(val, int) and not isinstance(val, bool) and 0 <= val <= 100:
+                parsed_rubric[dimension] = val
+            else:
+                valid_rubric = False
+                break
+        if valid_rubric:
+            rubric = parsed_rubric
+
+    topics_to_practice = []
+    raw_topics = result.get("topics_to_practice")
+    if isinstance(raw_topics, list):
+        for item in raw_topics[:6]:
+            if isinstance(item, str) and item.strip():
+                topics_to_practice.append(item.strip()[:80])
+
     return {
         "score": score,
         "score_out_of_10": round(score / 10, 1),
+        "rubric": rubric,
         "strengths": strengths.strip(),
         "weaknesses": weaknesses.strip(),
         "improvements": improvements.strip(),
         "feedback": feedback.strip(),
         "sample_answer": sample_answer.strip(),
         "follow_up_question": follow_up_question.strip(),
+        "topics_to_practice": topics_to_practice,
+    }
+
+
+def parse_interview_summary(content):
+    try:
+        result = json.loads(_strip_json_fence(content))
+        if not isinstance(result, dict):
+            raise TypeError
+        overall_readiness = result["overall_readiness"]
+        summary = result["summary"]
+        strengths = result["strengths"]
+        weak_areas = result["weak_areas"]
+        recommended_topics = result["recommended_topics"]
+        next_step = result["next_step"]
+    except (json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise AIServiceError("The AI returned an invalid interview summary. Please try again.") from exc
+
+    if (
+        not isinstance(overall_readiness, str)
+        or not overall_readiness.strip()
+        or len(overall_readiness.strip()) > 80
+        or not isinstance(summary, str)
+        or not summary.strip()
+        or len(summary.strip()) > 1000
+        or not isinstance(strengths, str)
+        or not strengths.strip()
+        or len(strengths.strip()) > 600
+        or not isinstance(weak_areas, str)
+        or not weak_areas.strip()
+        or len(weak_areas.strip()) > 600
+        or not isinstance(recommended_topics, list)
+        or not 1 <= len(recommended_topics) <= 6
+        or any(not isinstance(item, str) or not item.strip() or len(item.strip()) > 80 for item in recommended_topics)
+        or not isinstance(next_step, str)
+        or not next_step.strip()
+        or len(next_step.strip()) > 400
+    ):
+        raise AIServiceError("The AI returned an invalid interview summary. Please try again.")
+
+    return {
+        "overall_readiness": overall_readiness.strip(),
+        "summary": summary.strip(),
+        "strengths": strengths.strip(),
+        "weak_areas": weak_areas.strip(),
+        "recommended_topics": [item.strip() for item in recommended_topics],
+        "next_step": next_step.strip(),
+    }
+
+
+def rules_based_interview_summary(sessions, role):
+    """Build a deterministic performance summary from saved mock interview records."""
+    scored = [s for s in sessions if s["score"] is not None]
+    role_label = role or "Software Developer"
+    if not scored:
+        return {
+            "overall_readiness": "Not enough data yet",
+            "summary": (
+                f"No scored mock interviews are recorded for {role_label} yet. "
+                "Complete at least one practice response to unlock a trend summary."
+            ),
+            "strengths": "No scored answers recorded yet.",
+            "weak_areas": "No weak areas identified until you submit a practice answer.",
+            "recommended_topics": [f"Core {role_label} fundamentals", "STAR behavioral structure"],
+            "next_step": "Generate one Beginner or Intermediate question and submit a structured answer.",
+        }
+
+    avg_score = round(sum(int(s["score"]) for s in scored) / len(scored))
+    best_score = max(int(s["score"]) for s in scored)
+    by_focus = {}
+    for s in scored:
+        focus = (s["skill_focus"] or "General").strip()
+        by_focus.setdefault(focus, []).append(int(s["score"]))
+    averages = sorted(
+        ((focus, round(sum(vals) / len(vals))) for focus, vals in by_focus.items()),
+        key=lambda item: item[1],
+    )
+    weak_focus = [f"{name} ({score}%)" for name, score in averages[:2] if score < 75]
+    strong_focus = [f"{name} ({score}%)" for name, score in reversed(averages) if score >= 75][:2]
+
+    if avg_score >= 80:
+        readiness = "Strong progress"
+    elif avg_score >= 60:
+        readiness = "Developing steadily"
+    else:
+        readiness = "Needs focused practice"
+
+    topics = [name for name, score in averages[:3] if score < 80] or [averages[0][0]]
+    return {
+        "overall_readiness": readiness,
+        "summary": (
+            f"Across {len(scored)} scored mock interview(s) for {role_label}, your average score is "
+            f"{avg_score}% (best: {best_score}%). This summary is generated by in-app rules."
+        ),
+        "strengths": (
+            f"Strongest recorded areas: {', '.join(strong_focus)}."
+            if strong_focus
+            else f"Consistent practice recorded across {len(scored)} session(s); best score {best_score}%."
+        ),
+        "weak_areas": (
+            f"Lower average scores in: {', '.join(weak_focus)}."
+            if weak_focus
+            else "No recurring low-scoring areas recorded yet. Try raising the difficulty to Advanced."
+        ),
+        "recommended_topics": topics[:4],
+        "next_step": f"Practice one {topics[0]} question focusing on trade-offs, clarity, and a concrete project example.",
     }

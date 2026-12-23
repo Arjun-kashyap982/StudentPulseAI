@@ -152,19 +152,40 @@ def skill_management_data(user_id):
         "SELECT id, name, issuer, skill_names FROM certifications WHERE user_id=? ORDER BY id DESC",
         (user_id,),
     ).fetchall()
+    # Prefetch history and assessments in bulk to avoid N+1 queries per skill.
+    history_by_skill = {}
+    for h_row in db.execute(
+        "SELECT skill_id, level, recorded_at FROM skill_history WHERE user_id=? "
+        "ORDER BY recorded_at DESC, id DESC",
+        (user_id,),
+    ).fetchall():
+        bucket = history_by_skill.setdefault(h_row["skill_id"], [])
+        if len(bucket) < 8:
+            bucket.append({"level": h_row["level"], "recorded_at": h_row["recorded_at"]})
+
+    assessments_by_skill = {}
+    for a_row in db.execute(
+        "SELECT title, skill_name, score, confidence, taken_on FROM assessments "
+        "WHERE user_id=? AND skill_name<>'' ORDER BY taken_on DESC, id DESC",
+        (user_id,),
+    ).fetchall():
+        key = a_row["skill_name"].casefold()
+        bucket = assessments_by_skill.setdefault(key, [])
+        if len(bucket) < 4:
+            bucket.append(
+                {
+                    "title": a_row["title"],
+                    "score": a_row["score"],
+                    "confidence": a_row["confidence"],
+                    "taken_on": a_row["taken_on"],
+                }
+            )
+
     skills = []
     today = date.today()
     for row in skill_rows:
-        history = db.execute(
-            "SELECT level, recorded_at FROM skill_history WHERE skill_id=? AND user_id=? "
-            "ORDER BY recorded_at DESC, id DESC LIMIT 8",
-            (row["id"], user_id),
-        ).fetchall()
-        assessments = db.execute(
-            "SELECT title, score, confidence, taken_on FROM assessments "
-            "WHERE user_id=? AND skill_name=? COLLATE NOCASE ORDER BY taken_on DESC, id DESC LIMIT 4",
-            (user_id, row["name"]),
-        ).fetchall()
+        history_list = history_by_skill.get(row["id"], [])
+        assessment_list = assessments_by_skill.get(row["name"].casefold(), [])
         last_practiced = row["last_practiced_on"]
         days_since_practice = None
         if last_practiced:
@@ -198,21 +219,23 @@ def skill_management_data(user_id):
         ]
         role_match = role_skills.get(row["name"].casefold())
         target_level = role_match["target"] if role_match else None
-        history_list = [dict(item) for item in history]
         improvement_delta = (
             history_list[0]["level"] - history_list[-1]["level"]
             if len(history_list) >= 2
             else 0
         )
+        evidence_backed = bool(linked_projects or linked_certs or assessment_list or (row["evidence"] or "").strip())
         skills.append(
             {
                 **dict(row),
                 "role_match": role_match,
                 "history": history_list,
                 "improvement_delta": improvement_delta,
-                "assessments": [dict(item) for item in assessments],
+                "assessments": assessment_list,
                 "linked_projects": linked_projects,
                 "linked_certifications": linked_certs,
+                "evidence_backed": evidence_backed,
+                "verification_label": "Evidence-backed (self-linked)" if evidence_backed else "Self-reported only",
                 "days_since_practice": days_since_practice,
                 "review_due": review_due,
                 "retention_status": retention_status,
@@ -1615,8 +1638,61 @@ def faculty_has_student_access(faculty_id, student_id):
     ).fetchone() is not None
 
 
+def compare_roles(user_id, role_a, role_b):
+    """Compare two career pathways side-by-side against the student's saved skills."""
+    if role_a not in ROLE_SKILLS or role_b not in ROLE_SKILLS:
+        return None
+    db = get_db()
+    skill_rows = db.execute(
+        "SELECT name, level FROM skills WHERE user_id=?", (user_id,)
+    ).fetchall()
+    current = {row["name"].casefold(): int(row["level"]) for row in skill_rows}
+
+    def summarize(role):
+        reqs = ROLE_SKILLS[role]
+        items = []
+        scores = []
+        for name, target, why in reqs:
+            lvl = current.get(name.casefold(), 0)
+            score = round(min(lvl / target, 1) * 100) if target else 0
+            scores.append(score)
+            items.append(
+                {
+                    "name": name,
+                    "current_level": LEVEL_LABELS.get(lvl, "Not added"),
+                    "target_level": LEVEL_LABELS[target],
+                    "level": lvl,
+                    "target": target,
+                    "score": score,
+                    "status": "Strong" if lvl >= target else ("Developing" if lvl else "Missing"),
+                    "reason": why,
+                }
+            )
+        return {
+            "role": role,
+            "description": ROLE_DESCRIPTIONS[role],
+            "readiness": round(sum(scores) / len(scores)) if scores else 0,
+            "skills": items,
+            "skill_names": {name for name, _t, _w in reqs},
+        }
+
+    left = summarize(role_a)
+    right = summarize(role_b)
+    shared = sorted(left["skill_names"] & right["skill_names"])
+    only_a = sorted(left["skill_names"] - right["skill_names"])
+    only_b = sorted(right["skill_names"] - left["skill_names"])
+    return {
+        "role_a": {k: v for k, v in left.items() if k != "skill_names"},
+        "role_b": {k: v for k, v in right.items() if k != "skill_names"},
+        "shared_skills": shared,
+        "only_in_a": only_a,
+        "only_in_b": only_b,
+        "readiness_gap": left["readiness"] - right["readiness"],
+    }
+
+
 def faculty_dashboard_data(faculty_id):
-    """Aggregate class-wise student analytics and support queues for faculty accounts."""
+    """Aggregate class-wise student analytics for assigned students only (no N+1 loops)."""
     db = get_db()
     students_rows = db.execute(
         "SELECT u.id, u.name, u.email, u.created_at, p.college, p.degree, p.year_semester, p.career_goal, p.weekly_task_goal "
@@ -1629,18 +1705,89 @@ def faculty_dashboard_data(faculty_id):
     ).fetchall()
 
     today = date.today()
+    today_iso = today.isoformat()
+    student_ids = [row["id"] for row in students_rows]
+    if not student_ids:
+        return {
+            "students": [],
+            "support_queue": [],
+            "total_students": 0,
+            "avg_readiness": 0,
+            "support_count": 0,
+            "total_projects": 0,
+            "role_distribution": [],
+            "readiness_buckets": {"0-39%": 0, "40-69%": 0, "70-100%": 0},
+            "top_gaps": [],
+            "assessment_trends": [],
+        }
+
+    placeholders = ",".join("?" for _ in student_ids)
+
+    # Bulk-load role requirements, skills, assessment stats, task counts, and project counts.
+    role_req_map = {}
+    for r in db.execute("SELECT role, skill_name, target_level FROM role_skills").fetchall():
+        role_req_map.setdefault(r["role"], []).append((r["skill_name"], int(r["target_level"])))
+
+    skills_by_student = {}
+    for s in db.execute(
+        f"SELECT user_id, name, level, last_practiced_on FROM skills WHERE user_id IN ({placeholders})",
+        tuple(student_ids),
+    ).fetchall():
+        skills_by_student.setdefault(s["user_id"], []).append(s)
+
+    assess_by_student = {
+        r["user_id"]: (r["count"], round(r["avg_score"]) if r["avg_score"] is not None else None)
+        for r in db.execute(
+            f"SELECT user_id, COUNT(*) AS count, AVG(score) AS avg_score FROM assessments "
+            f"WHERE user_id IN ({placeholders}) GROUP BY user_id",
+            tuple(student_ids),
+        ).fetchall()
+    }
+
+    task_stats_by_student = {}
+    for r in db.execute(
+        f"SELECT user_id, completed, due_date FROM tasks WHERE user_id IN ({placeholders})",
+        tuple(student_ids),
+    ).fetchall():
+        st = task_stats_by_student.setdefault(r["user_id"], {"open": 0, "done": 0, "overdue": 0})
+        if r["completed"]:
+            st["done"] += 1
+        else:
+            st["open"] += 1
+            if r["due_date"] and r["due_date"] < today_iso:
+                st["overdue"] += 1
+
+    projects_by_student = {
+        r["user_id"]: r["c"]
+        for r in db.execute(
+            f"SELECT user_id, COUNT(*) AS c FROM projects WHERE user_id IN ({placeholders}) GROUP BY user_id",
+            tuple(student_ids),
+        ).fetchall()
+    }
+
     students = []
     role_counts = {}
     missing_skill_counts = {}
     readiness_buckets = {"0-39%": 0, "40-69%": 0, "70-100%": 0}
-    assessment_trend_points = []
 
     for row in students_rows:
         sid = row["id"]
-        analysis = analyze_readiness(sid)
-        readiness = analysis["readiness"]
         role = row["career_goal"] or "Undeclared"
         role_counts[role] = role_counts.get(role, 0) + 1
+
+        st_skills = skills_by_student.get(sid, [])
+        by_name = {sk["name"].casefold(): int(sk["level"]) for sk in st_skills}
+        reqs = role_req_map.get(row["career_goal"], [])
+        if reqs:
+            scores = []
+            for sname, target in reqs:
+                lvl = by_name.get(sname.casefold(), 0)
+                if lvl == 0:
+                    missing_skill_counts[sname] = missing_skill_counts.get(sname, 0) + 1
+                scores.append(min(lvl / target, 1) * 100 if target else 0)
+            readiness = round(sum(scores) / len(scores))
+        else:
+            readiness = 0
 
         if readiness < 40:
             readiness_buckets["0-39%"] += 1
@@ -1649,30 +1796,22 @@ def faculty_dashboard_data(faculty_id):
         else:
             readiness_buckets["70-100%"] += 1
 
-        for sk in analysis["skills"]:
-            if sk["status"] == "Missing":
-                missing_skill_counts[sk["name"]] = missing_skill_counts.get(sk["name"], 0) + 1
+        assess_count, avg_score = assess_by_student.get(sid, (0, None))
+        t_stats = task_stats_by_student.get(sid, {"open": 0, "done": 0, "overdue": 0})
+        overdue = t_stats["overdue"]
+        open_tasks = t_stats["open"]
+        completed_tasks = t_stats["done"]
+        project_count = projects_by_student.get(sid, 0)
 
-        assess_stats = db.execute(
-            "SELECT COUNT(*) AS count, AVG(score) AS avg_score FROM assessments WHERE user_id=?",
-            (sid,),
-        ).fetchone()
-        avg_score = round(assess_stats["avg_score"]) if assess_stats["avg_score"] is not None else None
+        retention_due = 0
+        for sk in st_skills:
+            if sk["last_practiced_on"]:
+                try:
+                    if (today - date.fromisoformat(sk["last_practiced_on"])).days >= 14:
+                        retention_due += 1
+                except ValueError:
+                    pass
 
-        overdue = db.execute(
-            "SELECT COUNT(*) AS c FROM tasks WHERE user_id=? AND completed=0 AND due_date<>'' AND due_date<?",
-            (sid, today.isoformat()),
-        ).fetchone()["c"]
-        open_tasks = db.execute(
-            "SELECT COUNT(*) AS c FROM tasks WHERE user_id=? AND completed=0", (sid,)
-        ).fetchone()["c"]
-        completed_tasks = db.execute(
-            "SELECT COUNT(*) AS c FROM tasks WHERE user_id=? AND completed=1", (sid,)
-        ).fetchone()["c"]
-        project_count = db.execute(
-            "SELECT COUNT(*) AS c FROM projects WHERE user_id=?", (sid,)
-        ).fetchone()["c"]
-        retention = retention_monitor(sid)
         support_reasons = []
         if not row["career_goal"]:
             support_reasons.append("No career goal set")
@@ -1682,8 +1821,8 @@ def faculty_dashboard_data(faculty_id):
             support_reasons.append(f"{overdue} overdue task(s)")
         if avg_score is not None and avg_score < 60:
             support_reasons.append(f"Low assessment avg ({avg_score}%)")
-        if retention["due_count"] >= 2:
-            support_reasons.append(f"{retention['due_count']} skills need review")
+        if retention_due >= 2:
+            support_reasons.append(f"{retention_due} skills need review")
 
         students.append(
             {
@@ -1695,22 +1834,26 @@ def faculty_dashboard_data(faculty_id):
                 "year_semester": row["year_semester"],
                 "career_goal": row["career_goal"],
                 "readiness": readiness,
-                "assessment_count": assess_stats["count"],
+                "assessment_count": assess_count,
                 "assessment_avg": avg_score,
                 "overdue_tasks": overdue,
                 "open_tasks": open_tasks,
                 "completed_tasks": completed_tasks,
                 "project_count": project_count,
-                "retention_due": retention["due_count"],
+                "retention_due": retention_due,
                 "needs_support": bool(support_reasons),
                 "support_reasons": support_reasons,
             }
         )
 
+    # SECURITY FIX: scope monthly cohort trend STRICTLY to students assigned to this faculty member.
     monthly_cohort = db.execute(
         "SELECT SUBSTR(a.taken_on, 1, 7) AS month, AVG(a.score) AS avg_score, COUNT(*) AS count "
-        "FROM assessments a JOIN users u ON u.id=a.user_id "
-        "WHERE u.role='student' GROUP BY SUBSTR(a.taken_on, 1, 7) ORDER BY month DESC LIMIT 6"
+        "FROM assessments a "
+        "JOIN users u ON u.id=a.user_id AND u.role='student' "
+        "JOIN faculty_student_assignments fsa ON fsa.student_id=u.id AND fsa.faculty_id=? "
+        "GROUP BY SUBSTR(a.taken_on, 1, 7) ORDER BY month DESC LIMIT 6",
+        (faculty_id,),
     ).fetchall()
     assessment_trend_points = [
         {"month": r["month"], "avg_score": round(r["avg_score"]), "count": r["count"]}
