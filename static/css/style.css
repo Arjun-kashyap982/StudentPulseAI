@@ -2503,3 +2503,85 @@ a.overview-achievement:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Gemini AI status pills, rubric scorecards, fallback banners, and interview summaries */
+.ai-source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.ai-source-pill.is-ai {
+  color: var(--emerald);
+  background: var(--emerald-soft);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+.ai-source-pill.is-rules {
+  color: var(--violet);
+  background: var(--violet-soft);
+  border: 1px solid var(--violet-border);
+}
+.ai-source-pill.is-fallback {
+  color: var(--amber);
+  background: var(--amber-soft);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+:root[data-theme="dark"] .ai-source-pill.is-ai {
+  color: #a7f3d0;
+  border-color: rgba(16, 185, 129, 0.42);
+}
+:root[data-theme="dark"] .ai-source-pill.is-fallback {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+.ai-warning-inline {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--amber);
+  background: var(--amber-soft);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+}
+:root[data-theme="dark"] .ai-warning-inline {
+  color: #fde68a;
+}
+.ai-rubric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.ai-rubric-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.ai-rubric-item strong {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+.ai-topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ai-summary-card {
+  padding: 12px 14px;
+}
+@media (max-width: 640px) {
+  .ai-rubric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
